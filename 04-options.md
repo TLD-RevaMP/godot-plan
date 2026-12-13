@@ -111,6 +111,9 @@ is listed in [notes/mod-multiplayer-on-godot.md](notes/mod-multiplayer-on-godot.
   RevaMP version or game version it needs. The Unity browser ignores Godot entries.
 - **Same release flow:** a mod is a GitHub release; the catalog points at it; adding a mod still needs the review
   we do now (README claims, leaks and costs, checked in game).
+- **A first version is built** on the practice game (L5): the field is `"game"`, a mod without it is for the Unity
+  beta, and the browser offers only its own game's mods. See
+  [notes/bug-reports-and-catalog-on-godot.md](notes/bug-reports-and-catalog-on-godot.md).
 - **The in-game browser** is redrawn for the new game. If the game or Godot Mod Loader already has a mod list, we
   feed our catalog into it instead.
 

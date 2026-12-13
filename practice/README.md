@@ -76,6 +76,13 @@ runs every check headless and prints one line per check:
   one down, N recolours the nearest. `python3 practice/tools/l4check.py` checks the join check (matching and
   mismatched mods) and the beacon with a host and a joiner.
 
+- `mods/revamp/bugreport.gd` and `mods/revamp/catalog.gd` (milestone L5): Ctrl+Insert writes a bug report bundle
+  into `revamp/bugs/`; F8 opens a mod browser that installs mods from a catalog, checked against
+  `revamp/approved.txt`. `mods/revamp/mods/worldnow` adds the world to bug reports. `python3 practice/tools/l5check.py`
+  checks both with the test driver in `mods/l5test` and a local catalog server (`--no-online` skips the check
+  against RevaMP's real catalog on GitHub).
+
 What we found: [../notes/modding-an-exported-godot-game.md](../notes/modding-an-exported-godot-game.md) and
 [../notes/hooks-on-a-token-build.md](../notes/hooks-on-a-token-build.md) and
-[../notes/mod-multiplayer-on-godot.md](../notes/mod-multiplayer-on-godot.md).
+[../notes/mod-multiplayer-on-godot.md](../notes/mod-multiplayer-on-godot.md) and
+[../notes/bug-reports-and-catalog-on-godot.md](../notes/bug-reports-and-catalog-on-godot.md).

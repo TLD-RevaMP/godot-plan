@@ -96,6 +96,13 @@ The order of the rest can change once we know the language.
   at join (Godot's join authentication; a joiner with another mod version is refused with the reason), and a mod
   shares its own objects (the beacon: shared by the joiner, recoloured by both, same place on both machines).
   `practice/tools/l4check.py`. Details: [notes/mod-multiplayer-on-godot.md](notes/mod-multiplayer-on-godot.md).
+- **L5: done (2026-12-13).** RevaMP's bug report bundle on Godot: Ctrl+Insert and a note give one local zip with
+  the log from the first line and every error with its script line (Godot's `Logger`), the input actions recorded
+  before the bug, the physics bodies near the camera (car wheels included), the session, the mods and the world.
+  The mod catalog with the "which game" field: an F8 browser installs and updates mods from GitHub release assets,
+  checked against an approved list, with nine kinds of bad download refused. Nothing in the game is hooked for
+  either. `practice/tools/l5check.py`. Details:
+  [notes/bug-reports-and-catalog-on-godot.md](notes/bug-reports-and-catalog-on-godot.md).
 - Still to do inside Track 1: terrain built on threads with levels of detail, large-world precision, the Jolt
   physics engine, profiling, and the exported builds (GDScript and C#).
 

@@ -23,10 +23,15 @@ extends Node
 ## Multiplayer (mp.gd, milestone L4): mods must match when a player joins (Godot's join authentication), and mods
 ## can share their own objects over the game's own multiplayer session (`register_type`, then `mp.share`).
 ## A mod may also have `func ready(loader)`, called once the game is running.
+##
+## Bug reports and the catalog (milestone L5): Ctrl+Insert writes a bug report bundle (bugreport.gd; mods add files
+## with `add_report_part`), and catalog.gd installs mods from a catalog, checked against approved.txt.
 
 const Detok := preload("detok.gd")
 const Hooker := preload("hooker.gd")
 const Mp := preload("mp.gd")
+const BugReport := preload("bugreport.gd")
+const Catalog := preload("catalog.gd")
 const ZIP_DIR := "user://revamp"
 const VERSION := "0.1.0"
 
@@ -36,11 +41,18 @@ var report := {"mods": [], "rebuilt": [], "errors": []}
 var mod_info: Array = []  # {"name", "version", "hash"} per mod, what must match between players
 var types := {}           # shared object types: name -> {"create": Callable, "apply": Callable}
 var mp: Node              # the multiplayer layer (mp.gd), from _ready on
+var bugs: Node            # the bug report bundle (bugreport.gd)
+var catalog: Node         # installing mods from the catalog (catalog.gd)
 
 
 func _init() -> void:
 	var t0 := Time.get_ticks_usec()
-	_load_mods(get_script().resource_path.get_base_dir().path_join("mods"))
+	# First, so the bug report has the log from the start.
+	bugs = BugReport.new()
+	bugs.name = "BugReport"
+	bugs.loader = self
+	bugs.start_logging()
+	_load_mods(mods_dir())
 
 	var targets := {}   # script path -> methods to hook
 	for key: String in hooks:
@@ -99,6 +111,11 @@ func _ready() -> void:
 	mp.name = "Mp"
 	mp.loader = self
 	add_child(mp)
+	add_child(bugs)
+	catalog = Catalog.new()
+	catalog.name = "Catalog"
+	catalog.loader = self
+	add_child(catalog)
 	get_tree().process_frame.connect(_verify, CONNECT_ONE_SHOT)
 	get_tree().process_frame.connect(_mods_ready, CONNECT_ONE_SHOT)
 
@@ -113,6 +130,22 @@ func _mods_ready() -> void:
 ## machine); apply(object, state) shows a new state (on every machine, whenever it changes).
 func register_type(type_name: String, create: Callable, apply: Callable) -> void:
 	types[type_name] = {"create": create, "apply": apply}
+
+
+## For mods: a file of their own in bug reports. make() returns a String, PackedByteArray, Dictionary or null.
+## The name is lower case, like "beacon.json" or "world/now.json".
+func add_report_part(file_name: String, make: Callable) -> void:
+	bugs.parts[file_name] = make
+
+
+## Writes a bug report bundle now and returns its path.
+func bug_report(note: String = "") -> String:
+	return bugs.bug_report(note)
+
+
+## The folder the mods live in.
+func mods_dir() -> String:
+	return get_script().resource_path.get_base_dir().path_join("mods")
 
 
 ## What has to match between two players: RevaMP's version and every mod's name, version and file hash.
@@ -203,6 +236,8 @@ func _load_mods(dir: String) -> void:
 		_say("mods: none")
 		return
 	for name in DirAccess.get_directories_at(dir):
+		if name.begins_with("."):   # the catalog's half-installed and replaced copies
+			continue
 		var path := dir.path_join(name).path_join("mod.gd")
 		if not FileAccess.file_exists(path):
 			continue

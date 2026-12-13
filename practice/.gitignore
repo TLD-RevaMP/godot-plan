@@ -1,3 +1,4 @@
 .godot/
 /build/
 *.import
+__pycache__/
