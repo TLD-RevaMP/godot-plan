@@ -56,3 +56,15 @@ runs every check headless and prints one line per check:
   both build the same ground.
 
 `--only shot` takes one picture with the real renderer (it needs a display).
+
+## Mods (milestone L2)
+
+`mods/` holds mods for the *exported* game, for practice in modding a finished Godot game from outside:
+
+- `mods/tinymod`: no loader. An `override.cfg` autoload that swaps the car's script for one with twice the engine
+  force. `python3 practice/tools/l2check.py` exports the game, runs it without and with the mod, and checks the
+  difference. It needs Godot's Linux release export template.
+- `mods/savenote`: a [Godot Mod Loader](https://github.com/GodotModding/godot-mod-loader) mod with a hook on
+  `Main.save_game`. It only works in a build with Mod Loader built in and text scripts; see the notes.
+
+What we found: [../notes/modding-an-exported-godot-game.md](../notes/modding-an-exported-godot-game.md).

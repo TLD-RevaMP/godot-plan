@@ -71,6 +71,10 @@ L1 and L2 come first. The order of the rest can change once we know whether The 
 - **L1: done (2026-12-13).** The practice game is in [practice/](practice/): GDScript, Godot 4.8. Its scripted
   checks pass headless on the test bench, alone and with a host and a joiner. What we learned:
   [notes/godot-physics-and-multiplayer-traps.md](notes/godot-physics-and-multiplayer-traps.md).
+- **L2: done (2026-12-13).** A mod with no loader gets into the exported release build through `override.cfg` and
+  changes the car's physics method, with no game file changed (`practice/tools/l2check.py`). Godot Mod Loader can't
+  set itself up on a release build, and its hooks need text scripts or its export plugin. Details:
+  [notes/modding-an-exported-godot-game.md](notes/modding-an-exported-godot-game.md).
 - Still to do inside Track 1: terrain built on threads with levels of detail, large-world precision, the Jolt
   physics engine, profiling, and the exported builds (GDScript and C#).
 

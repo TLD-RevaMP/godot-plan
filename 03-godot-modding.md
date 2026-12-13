@@ -45,6 +45,9 @@ loader for GDScript games (v6 for Godot 3, v7 for Godot 4). Games that ship it i
 
 - Mods are zips in a `mods` folder, from the Steam Workshop or from Thunderstore.
 - A developer can build it in, or players can set it up themselves ("self setup", through `override.cfg`).
+  **Our test (L2):** on a Godot 4.8 Linux release build, self setup doesn't run, and its `override.cfg` can't reach
+  files outside the pack. Built in with default export settings, its hooks don't work either. See
+  [notes/modding-an-exported-godot-game.md](notes/modding-an-exported-godot-game.md).
 - **Script extensions**: a mod's script extends one of the game's scripts and replaces it. Not for scripts the game
   preloads, and not for scripts with `class_name`.
 - **Script hooks** (v7, Godot 4 only): run code before, after or instead of a game method. Hooks work on preloaded
