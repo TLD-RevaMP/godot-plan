@@ -88,6 +88,10 @@ The order of the rest can change once we know the language.
   instance and a static method on .NET 10. .NET's own startup hooks don't run in Godot (tested). Check:
   `practice-cs/tools/l3check.py`. Details: [notes/modding-a-godot-csharp-game.md](notes/modding-a-godot-csharp-game.md).
   Windows and Proton need the shim as a proxy DLL (L3b).
+- **L3b: done (2026-12-13), under Proton.** The shim as a proxy `avrt.dll` next to the Windows build's `.exe`: it
+  passes avrt's 14 functions through and redirects the game's `GetProcAddress`. Same boot assembly and mods as on
+  Linux; Harmony patches as before; no launch option needed under Proton, and no game file changes
+  (`practice-cs/tools/l3bcheck.py`). Not yet tried on a real Windows machine.
 - Still to do inside Track 1: terrain built on threads with levels of detail, large-world precision, the Jolt
   physics engine, profiling, and the exported builds (GDScript and C#).
 

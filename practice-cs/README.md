@@ -10,10 +10,12 @@ outside, the way BepInEx and Harmony mod the Unity game today. All code is ours;
 | --- | --- |
 | `Main.cs`, `Car.cs` | The game. `-- --test=drive --results=PATH` drives the car and writes how far it went |
 | `mods/loader/shim.c` | The native shim (Linux, `LD_PRELOAD`) that gets our .NET code into the game |
+| `mods/loader/avrt_proxy.c`, `avrt.def` | The same shim for a Windows build: a proxy `avrt.dll` next to the game's `.exe` (also under Proton) |
 | `mods/loader/Boot.cs` | The boot assembly the shim starts: loads the mods into the game's load context |
 | `mods/turbo/` | A Harmony mod: twice the engine force (postfix), a prefix on every message (static method) |
 | `mods/hookprobe/` | A probe showing that .NET's own `DOTNET_STARTUP_HOOKS` doesn't run in a Godot game |
-| `tools/l3check.py` | Exports the game, builds everything, and checks it from scratch |
+| `tools/l3check.py` | Exports the game, builds everything, and checks it from scratch (Linux build) |
+| `tools/l3bcheck.py` | The same for a Windows build under Proton (needs llvm-mingw and a Proton) |
 
 ## Running the check
 

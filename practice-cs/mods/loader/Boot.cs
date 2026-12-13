@@ -71,5 +71,16 @@ public static class Boot
         }
     }
 
-    private static void Log(string text) => Console.Error.WriteLine("[revamp-boot] " + text);
+    // To stderr, and to revamp-boot.log next to this file (a Windows game has no console to write to).
+    private static void Log(string text)
+    {
+        Console.Error.WriteLine("[revamp-boot] " + text);
+        try
+        {
+            File.AppendAllText(Path.Combine(_dir ?? ".", "revamp-boot.log"), "[revamp-boot] " + text + Environment.NewLine);
+        }
+        catch (IOException)
+        {
+        }
+    }
 }

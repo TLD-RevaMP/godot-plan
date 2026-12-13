@@ -53,6 +53,9 @@ def main():
     p.add_argument("--admit", default=os.environ.get("ADMIT", ""))
     args = p.parse_args()
     out = os.path.abspath(args.out)
+    os.makedirs(out, exist_ok=True)
+    # Godot's editor must not scan our build output.
+    open(os.path.join(os.path.dirname(out), ".gdignore"), "a").close()
     game = os.path.join(out, "game")
     os.makedirs(game, exist_ok=True)
     checks = []

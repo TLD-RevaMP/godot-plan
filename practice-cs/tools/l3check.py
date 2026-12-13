@@ -36,6 +36,8 @@ def main():
     out = os.path.abspath(args.out)
     proj = os.path.abspath(args.project)
     os.makedirs(out, exist_ok=True)
+    # Godot's editor must not scan our build output (a Proton prefix there links its z: drive to /).
+    open(os.path.join(os.path.dirname(out), ".gdignore"), "a").close()
     env = dict(os.environ, DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_NOLOGO="1")
     if args.dotnet:
         env["PATH"] = args.dotnet + os.pathsep + env["PATH"]

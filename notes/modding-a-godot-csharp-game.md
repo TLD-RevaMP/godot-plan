@@ -42,7 +42,8 @@ Result: unmodded, the car drives 167.7 m in the test; with the mod, 297.3 m. Eve
 
     LD_PRELOAD=/path/librevamp_shim.so REVAMP_BOOT=/path/RevaMPBoot.dll ./game.x86_64
 
-As a Steam launch option that is the same kind of line players already use for RevaMP on Linux today.
+As a Steam launch option that is the same kind of line players already use for RevaMP on Linux today. For a
+Windows build (also under Proton), see the proxy DLL below.
 
 ## Load contexts: the trap to know
 
@@ -60,10 +61,35 @@ assembly into another. A mod loaded next to the boot assembly would get its own 
   patches fail in exported Godot games; the workaround reported there was loading the mod through an
   `AssemblyLoadContext`, which is what our boot assembly does. We saw no such failure.
 
+## Windows and Proton: the same shim as a proxy DLL (L3b)
+
+Checked the same day with a Windows export of the C# practice game, run headless under GE-Proton 11-3 in its own
+prefix on the test bench. `practice-cs/tools/l3bcheck.py` checks it from scratch.
+
+- **Which DLL.** Godot 4.8's Windows executable imports, among others, `AVRT.dll` (Windows' multimedia thread
+  priorities; it uses two of its functions). It is not one of Windows' protected "known" DLLs, so Windows loads a copy
+  next to the executable first. It has only 14 functions to pass through. (`version.dll`, the usual choice, isn't
+  imported by Godot.)
+- **The proxy** ([`mods/loader/avrt_proxy.c`](../practice-cs/mods/loader/avrt_proxy.c), built with llvm-mingw as
+  `avrt.dll`) loads the real `avrt.dll` from the system folder and passes all 14 functions through with jump stubs.
+  Then it points the game executable's `GetProcAddress` import at its own function. From there it works like the
+  Linux shim: when Godot asks for `hostfxr_get_runtime_delegate` it gets ours, and the boot assembly starts before
+  the game's assembly. It finds the boot assembly in `revamp\` next to the game's `.exe`.
+- **What a player does:** copy `avrt.dll` and the `revamp` folder into the game's folder. Nothing else: under
+  Proton the proxy loaded **with no `WINEDLLOVERRIDES`** (tested both ways), and none of the game's files change
+  (checked by hash).
+- **Results:** unmodded, 167.7 m (the same as the Linux build); with Turbo, 297.3 m, and the static method's prefix
+  shows. The same boot assembly and the same mod DLLs work on Linux and Windows builds.
+- Logs go to `revamp-shim.log` next to the game's `.exe` and `revamp\revamp-boot.log`, because a Windows game has no
+  console.
+- **Trap:** a Proton prefix contains a `z:` link to `/`. One left inside a Godot project folder made the editor scan
+  the whole machine on the next export, which hung. Keep prefixes out of projects, or put a `.gdignore` in the folder
+  (the check scripts now do).
+
 ## Limits and what's next
 
-- **Linux builds only.** `LD_PRELOAD` doesn't exist for Windows programs, and under Proton the game is a Windows
-  program. Windows (and Proton) needs the same shim as a proxy DLL next to the executable (like BepInEx's
-  `winhttp.dll`), standing in front of `GetProcAddress` instead of `dlsym`. Not built yet: next step for this track.
+- Tested under Proton only, not on a real Windows machine. Windows behaves like Wine here as far as we know (DLL
+  search order, import tables), but that is not checked.
+- A game that ships its own copy of `avrt.dll`, or a future Godot that stops importing it, needs another DLL.
 - Mods are found by folder and call `Load(Assembly game)`; no versions, dependencies or catalog yet.
 - The patched methods are the practice game's; a real game needs its methods found by name, as with the Unity game.

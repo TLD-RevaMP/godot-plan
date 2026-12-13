@@ -78,6 +78,9 @@ def main():
     args = p.parse_args()
     out = os.path.abspath(args.out)
     os.makedirs(out, exist_ok=True)
+    # Godot's editor must not scan our build output.
+    open(os.path.join(os.path.dirname(out), ".gdignore"), "a").close()
+    os.makedirs(out, exist_ok=True)
     checks = []
 
     def check(name, ok, detail=""):

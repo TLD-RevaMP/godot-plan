@@ -16,7 +16,8 @@ marked as guesses. Nothing here speaks for the developer.
   are ready on day one. See [08-learning-godot.md](08-learning-godot.md). Milestones L1, L2, L2b and L3 are done: the
   [practice game](practice/) has a car, a road, items, saving and two-player multiplayer; a mod gets into its
   release build from outside; RevaMP's own loader hooks the game's methods in a default (token) build; and in the
-  [C# practice game](practice-cs/) our own shim and Harmony patch a C# release build (Linux so far).
+  [C# practice game](practice-cs/) our own shim and Harmony patch a C# release build, on Linux and on Windows
+  under Proton.
 - **RevaMP for the Unity beta carries on** until the Godot version is out. After that, full focus on Godot.
 
 ## Read in this order
