@@ -10,8 +10,10 @@ What could go wrong, how likely we think it is, and what we do about it. "Likely
 | **The game changes often at first.** Early builds update a lot; every update can break our hooks. The Unity beta never moved, so we are not used to this | Likely | Few hooks, each with a check that says loudly when it no longer fits. Prefer the developer's own mod support. Test on each new build before releasing |
 | **The game's multiplayer is better than ours could be** | Likely | That is fine; we decided to build on it (M1) |
 | **The game's multiplayer can't be extended by mods** | Possible | Offer the parts that don't need it (fixes, catalog, mods that work alone). Mods that must match can still be checked before joining |
-| **No way in for C# code.** If the game is C# and loads no mods, we must build an injector; Harmony has had trouble in exported Godot games | Possible | Try it early on our practice game (Phase 0). Ask the developer for a mods folder |
-| **The pack is encrypted or the developer is against mods** | Unlikely, unknown | Respect it. Ask first; don't fight it. Without the developer's tolerance a big mod isn't worth building |
+| **No way in for C# code.** If the game is C# and loads no mods, we must build an injector; Harmony has had trouble in exported Godot games | Possible | Try it early on our practice game (milestone L3) |
+| **No help from the developer** | Likely | Decided: we plan on our own loader and test it on our practice game before the release |
+| **The pack is encrypted, or the developer objects to mods** | Unlikely, unknown | Respect it; don't fight it. If the developer asks us to stop, we stop |
+| **Our own hook loader is harder than it looks.** Rebuilding scripts from the game's binary tokens depends on Godot's token format, which changes between Godot versions | Possible | Prove it on the practice game (L2b) before the release. The game will stay on one Godot version for a while, and we follow it |
 | **GDScript is slower.** Per-frame sync in GDScript may cost more than our C# does now | Possible | Measure before rework. Keep hot code in C# or a native extension if the game allows it |
 | **Saves don't carry over** | Unknown | Nothing for us to fix; tell players plainly. Don't promise a converter |
 | **The Unity beta disappears from Steam** | Possible | The player guide for keeping it (Phase 0). We never host game files |

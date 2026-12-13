@@ -28,7 +28,7 @@ is something else. A first list, settled once we have seen the game:
 If the Godot version ships with multiplayer, RevaMP adds what it lacks: more players, players far apart, a
 dedicated server, mods that must match, mod objects shared through our API, admin tools, bug reports.
 
-- **For:** far less code; the developer keeps the core working through updates; one way to play for everyone.
+- **For:** far less code; the game keeps its own multiplayer working through updates; one way to play for everyone.
 - **Against:** we depend on how open the game's multiplayer is. If it can't be extended, M1 shrinks to small add-ons.
 - **Carries over:** the mod API's shape, mods-must-match, the catalog, admin and bug-report designs.
 
@@ -61,14 +61,18 @@ multiplayer after all.
 
 ## How our code gets into the game
 
-This depends on the game, and we can only test it on a real build. In order of preference:
+**Decided (2026-12-13): our own loader.** We don't count on the developer for mod support, and Godot Mod Loader
+can't set itself up on a release build ([notes/modding-an-exported-godot-game.md](notes/modding-an-exported-godot-game.md)).
+So RevaMP brings its own way in, for either language:
 
-1. **The developer's own mod support**, if there is any (a mods folder, a mod loader, hooks). Use it, don't
-   replace it.
-2. **Godot Mod Loader**, if the game is GDScript. It is the community standard for Godot games. Our catalog would
-   install into its `mods` folder rather than ship a competing loader.
-3. **Our own loader**, if the game is C# and loads no mods: a small injector that starts .NET code, then Harmony.
-   This is the most work and the least proven (see [03-godot-modding.md](03-godot-modding.md)).
+- **GDScript game:** a small start-up script added through `override.cfg` (tested in L2). It loads RevaMP and the
+  mods, and changes the game's methods by swapping node scripts. For hooks inside methods and on static code, the
+  loader rebuilds the game's scripts **on the player's own machine** from the game's own files, with our hooks added,
+  and loads those instead. We never ship the game's code: only the instructions for where a hook goes. This is the
+  Godot version of what Harmony does for us today, and nobody offers it yet. It is the most valuable thing to
+  prove before the release (milestone L2b in [08-learning-godot.md](08-learning-godot.md)).
+- **C# game:** our own injector that starts .NET code, then Harmony (milestone L3).
+- **If the game ever gets official mod support or ships a loader,** we work with it instead of around it.
 
 ## The mod API
 

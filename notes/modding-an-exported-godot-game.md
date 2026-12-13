@@ -73,6 +73,8 @@ Hooks need either text scripts or Mod Loader's export plugin, which builds the h
 - If the Godot version is GDScript, **we can get code in and change methods on node scripts on day one**, with no
   help from the developer: an `override.cfg` autoload and script swaps. Multiplayer needs more (static helpers,
   code in the middle of methods), so this is a start, not the whole answer.
-- If the developer ships Godot Mod Loader, the most useful thing to ask for is **hooks turned on at export** (Mod
-  Loader's export plugin), or text scripts. Without that, its hooks won't work.
+- We don't expect the developer to ship Godot Mod Loader (decided 2026-12-13). If a game does ship it with the
+  default export settings, its hooks won't work; only text scripts or its export plugin make them work.
+- So for hooks we need our own loader: one that rebuilds the game's scripts on the player's machine from the
+  game's own tokens, with our hooks added (milestone L2b).
 - Everything here applies to GDScript. A C# game is milestone L3.

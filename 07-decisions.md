@@ -17,7 +17,10 @@ Volkan decided these on 2026-12-13. The few questions still open are at the end.
 
 5. **The licence stays GPL-3.0.** Godot itself is MIT, which is compatible.
 
-6. **Volkan may try contacting the developer.** No expectations.
+6. **We plan on our own.** We don't expect official mod support, a mod loader or hooks from the developer, and
+   nothing in this plan waits for them. RevaMP brings its own loader (see
+   [04-options.md](04-options.md#how-our-code-gets-into-the-game)). Volkan may still write to the developer, with no
+   expectations.
 
 7. **Multiplayer: we build on the game's own.** The Godot version was rewritten with multiplayer in mind, so we
    don't write our own session. RevaMP adds to it where that helps (mods that must match, shared mod objects,

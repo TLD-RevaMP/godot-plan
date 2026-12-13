@@ -59,12 +59,15 @@ All on the exported practice game, as if we didn't have its source:
 | --- | --- |
 | L1 | The practice game runs: a car on a road, items, save and load, two players over Godot's multiplayer |
 | L2 | A mod gets into the exported GDScript build from outside and changes what a game method does |
+| L2b | Our own loader puts a hook inside a method of a token build (before, after or instead), by rebuilding that script on the player's machine from the game's own tokens; no game code shipped |
 | L3 | The same in the C# build, with our own loader and Harmony |
 | L4 | A mod shares its own object over the game's multiplayer session, and a mismatched mod is refused at join |
 | L5 | The bug report bundle and a catalog install work on the practice game |
 | L6 | A test script drives the practice game through the bridge on the test bench |
 
-L1 and L2 come first. The order of the rest can change once we know whether The Long Drive is GDScript or C#.
+L1 and L2 come first. L2b and L3 are the two ways in for the real game (GDScript or C#); we prove both before the
+release, because we won't know the game's language until then and won't get a loader from the developer.
+The order of the rest can change once we know the language.
 
 ### Status
 

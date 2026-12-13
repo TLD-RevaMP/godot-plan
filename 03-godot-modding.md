@@ -85,13 +85,13 @@ Points 3 and 4 are what Harmony gives us today. In Godot it depends on the game:
 
 | The game is | How hard | Why |
 | --- | --- | --- |
-| Godot 4, GDScript | Doable without the developer | Getting in is solved (`override.cfg`, Godot Mod Loader). Mod Loader hooks give before/after/instead on methods. Changing the middle of a function means copying the whole function. GDScript is slower per frame than our C# |
-| Godot 4, C#, with a developer mod loader | Close to what we do now | It would be BepInEx and Harmony again, as in Slay the Spire 2 |
-| Godot 4, C#, no mod loader | Hard at first | We build our own injector, then Harmony. Mixed games (C# code, GDScript UI) need both toolsets |
+| Godot 4, GDScript | Getting in: done (L2). Hooks: our own work | `override.cfg` gets our code in, and swapping a node's script changes its methods (tested). Hooks in the middle of methods and on static code need our own loader (see below). GDScript is slower per frame than our C# |
+| Godot 4, C# | Hard at first | We build our own injector, then Harmony (milestone L3). Mixed games (C# code, GDScript UI) need both toolsets |
 | Godot 3 | Doable, older tools | Mod Loader v6 has no hooks, only script extensions |
 
-[our view] The cheapest step by far is the developers choosing to support mods: a mods folder, a mod loader, or
-hooks left in at export. We should ask politely, once we know what they plan, and not expect it.
+**Decided (2026-12-13): we plan on our own.** We don't expect official mod support, a mod loader or hooks from the
+developer, and we don't plan around asking for them. Godot Mod Loader can't set itself up on a release build (our
+test), so for a GDScript game the way in is our own loader.
 
 ## Sources
 
