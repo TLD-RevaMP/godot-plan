@@ -1,7 +1,25 @@
 # 4. Options
 
-What we could do, for multiplayer and for mods, and what each costs. The final choice waits for a real Godot build
-(see [05-phases.md](05-phases.md)); this page is so we can choose fast when it comes.
+What we could do, for multiplayer and for mods, and what each costs. Volkan's decisions of 2026-12-13 are marked
+**Decided**; the full list is in [07-decisions.md](07-decisions.md).
+
+## RevaMP on Godot
+
+On Unity, RevaMP is a multiplayer mod and an optimisation mod. On Godot neither carries over: the game has its own
+multiplayer, written with multiplayer in mind, and our optimisations target code that is gone. So RevaMP on Godot
+is something else. A first list, settled once we have seen the game:
+
+- **Quality-of-life fixes** for the new game: what players miss, measured and fixed there. This is what our community
+  will expect first.
+- **The mod browser and catalog:** find, install, update and switch mods from inside the game, for our mods and
+  anyone else's.
+- **The mod API:** shared mod objects over the game's own multiplayer, and mods that must match when a player joins.
+- **Our mods,** ported (see [Our own mods](#our-own-mods)).
+- **Bug reports:** the one-key report bundle.
+- **Tools for other modders:** what we learn about modding Godot (see [08-learning-godot.md](08-learning-godot.md)),
+  written down and shared.
+- **Maybe:** admin tools, replay and the cinematic camera, if the game lacks them; a VR mod as a separate catalog mod
+  if the game has no VR.
 
 ## Multiplayer
 
@@ -35,11 +53,11 @@ Keep RevaMP as the Unity beta's multiplayer and do no multiplayer work on Godot.
 - **Note:** this isn't either/or. The Unity work goes on anyway for as long as people play it (see
   [05-phases.md](05-phases.md)).
 
-### What we suggest
+### Decided: M1
 
-Get ready for **M1** first, and keep **M2** as the fallback. The developer says multiplayer is one reason for choosing
-Godot, so the game's own multiplayer is likely. Building a competitor before we have seen it would waste work.
-Prepare the parts that are useful in both cases: the engine-free code, the mod API design, the catalog.
+We build on the game's own multiplayer. The Godot version was rewritten with multiplayer in mind, and a competing
+session would waste work and split players. M2 stays written down here only in case the game ships without
+multiplayer after all.
 
 ## How our code gets into the game
 
@@ -88,15 +106,17 @@ A2 quickly. Keep the same limits and the same rules for mods that must match.
 
 ## Our own mods
 
-Port by value, after the core works. A first guess at the order, for Volkan to change:
+**Decided:** we port all our mods that make sense on the Godot game, after the core works. Order to be set once we
+have seen the game.
 
-1. **HeadUnit and TvBrowser**: they use the mod API the most and show best what it does. The TV browser's host
-   program carries over.
-2. **CarTrailer and TrailerHitches**: only if the new game doesn't already have what they add.
-3. **MountAnything, CarEditor, BusGut, Maintenance**: YujiroX2 wrote all four and decides about them.
-4. **RoadEnd**: the developer plans an optional single long road; RoadEnd may still add its ending.
-5. **TerrainChoice**: tied to the Unity game's terrains; probably not ported.
-6. **RayTrace**: not maintained; not ported.
+- **HeadUnit and TvBrowser**: they use the mod API the most and show best what it does. The TV browser's host
+  program carries over.
+- **CarTrailer and TrailerHitches**: ported unless the new game already has what they add.
+- **MountAnything, CarEditor, BusGut, Maintenance**: YujiroX2 wrote all four and decides about them.
+- **RoadEnd**: the developer plans an optional single long road; RoadEnd may still add its ending.
+- **Not ported:** TerrainChoice and a terrain mod still in development (both built on the Unity game's terrain; the
+  developer's own Godot terrain tests already have biomes), and RayTrace (not maintained). Volkan expects about two
+  more that won't fit; they are named once we see the game.
 
 ## Workshop mods
 

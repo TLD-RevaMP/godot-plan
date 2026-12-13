@@ -94,10 +94,11 @@ All of these are BepInEx 5 plugins for the Unity beta. None runs on Godot as it 
 | CarTrailer | The idea and the multiplayer records | All of it: it is built from the Unity game's own trailer at run time |
 | TrailerHitches | The idea | All of it |
 | RoadEnd | The idea and the distance rule | All of it: it hooks the Unity road generator |
-| TerrainChoice | Nothing | It picks between the Unity game's terrains |
+| TerrainChoice | Nothing | It picks between the Unity game's terrains. Not ported (decided) |
+| A terrain mod in development | Nothing | Built on the Unity game's terrain. Not ported (decided). The developer's Godot terrain tests already have biomes |
 | BusGut, MountAnything, CarEditor | The ideas, the CarEditor panel layout | All of it |
 | Maintenance (not released) | The wear model and its numbers | All of it |
-| RayTrace | Nothing. It is not maintained | Not planned |
+| RayTrace | Nothing. It is not maintained | Not ported (decided) |
 
 ## Catalog mods by other authors
 

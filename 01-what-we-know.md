@@ -86,6 +86,16 @@ Letters in brackets point to the [sources](#sources) at the end.
 - **Fact** [A, 2026-04-27]: faster to work in for them, free with no account, lightweight, calmer physics, a better
   input system, and less work for multiplayer and VR. It gave them back the drive to work on the game.
 
+### Our own reading (Volkan, 2026-12-13)
+
+These are our impressions, not the developer's words:
+
+- The screenshots on the game's official YouTube channel look like the Godot version, and look nearly finished.
+- A release at least three months away seems likely.
+- Volkan has seen a test with multiplayer in it, running much more smoothly than the Unity multiplayer. We have not
+  found it again among the 15 latest videos on the developer's personal channel; the link will be added here.
+- Saves from the Unity version will very likely not carry over.
+
 ### Rumours we did not confirm
 
 - A forum thread (2026-11-28) [E] thinks the developer moved to another game. We found nothing to support it.

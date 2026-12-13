@@ -1,0 +1,72 @@
+# 8. Learning Godot (the current focus)
+
+Decided 2026-12-13: before the Godot version is out, we learn Godot inside out, for making games and for modding
+them. When the game comes out, the modders who already know Godot will move first. We want to be among them,
+with RevaMP's quality-of-life fixes, our mods, and tools other modders can use.
+
+We learn on **a practice game of our own**: our own code and art, nothing from The Long Drive. When we need
+someone else's game to practise on, we use open-source Godot games under their licences, never a commercial game.
+
+Notes from each step go in [notes/](notes/) in this repository, so what we learn is written down once and others
+can use it.
+
+## Which Godot
+
+Godot 4, the newest stable release. The Long Drive is very likely on Godot 4.6 or later
+([01-what-we-know.md](01-what-we-know.md)); once we know its exact version, the practice game moves to it.
+
+## Track 1: making a game in Godot
+
+The things The Long Drive is made of, built small:
+
+1. **The basics:** scenes and nodes, scripts in GDScript and in C#, signals, resources, autoloads, the editor.
+2. **A car on a road:** vehicle physics with both physics engines Godot offers, wheels, a simple engine.
+3. **A big world:** terrain made on threads, levels of detail, a road, and what Godot does about precision far from
+   the origin (its double-precision builds).
+4. **Items:** pick up, carry, drop, put into a car.
+5. **Saving and loading** the world.
+6. **Multiplayer with Godot's own system:** two players, the car, the items. This is the part that matters most,
+   because RevaMP will build on the game's own multiplayer.
+7. **Profiling:** Godot's profiler and monitors, so we can find what is slow in the real game later.
+8. **Exporting:** a release build in GDScript and one in C#, to see exactly what a finished game ships.
+
+## Track 2: modding a finished Godot game
+
+All on the exported practice game, as if we didn't have its source:
+
+1. **Getting code in:** an `override.cfg` autoload; a resource pack; Godot Mod Loader (self setup, script
+   extensions, script hooks); a GDExtension.
+2. **Changing behaviour:** hook a method of the game (before, after, instead) and change what it does.
+3. **The C# build:** load our own .NET code into it and patch it with Harmony. Nobody offers a ready-made way to do
+   this, so this is where we can lead.
+4. **Joining the game's multiplayer from a mod:** send our own messages over the game's session; share an object a
+   mod adds; check that both players have the same mods.
+5. **Reading a finished game:** what recovery tools show of our own export, so we know what modders see and what a
+   developer can hide.
+6. **Linux:** the same on a native Linux export and under Proton.
+
+## Track 3: our tools on Godot
+
+1. **A bridge:** a mod that lets our test scripts drive the game (commands in, state out), like the Unity dev
+   bridge.
+2. **The test bench:** launch Godot games in their own copies with the same guards as now.
+3. **The bug report bundle** as the first real RevaMP feature on Godot.
+4. **The catalog and installer:** install a mod into the practice game from the catalog.
+
+## Milestones
+
+| | Done when |
+| --- | --- |
+| L1 | The practice game runs: a car on a road, items, save and load, two players over Godot's multiplayer |
+| L2 | A mod gets into the exported GDScript build from outside and changes what a game method does |
+| L3 | The same in the C# build, with our own loader and Harmony |
+| L4 | A mod shares its own object over the game's multiplayer session, and a mismatched mod is refused at join |
+| L5 | The bug report bundle and a catalog install work on the practice game |
+| L6 | A test script drives the practice game through the bridge on the test bench |
+
+L1 and L2 come first. The order of the rest can change once we know whether The Long Drive is GDScript or C#.
+
+## Where it runs
+
+Editing and building can happen anywhere. The practice game's test runs go on the test bench, like every game
+test now.

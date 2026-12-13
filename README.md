@@ -11,9 +11,10 @@ marked as guesses. Nothing here speaks for the developer.
 
 - **The Godot version has no release date.** It hasn't been announced through Steam news, and no Steam branch has it.
   What we know comes from the developer's forum replies and test videos.
-- **RevaMP for the Unity beta carries on as before.** Releases, fixes and mods continue.
-- **We are in Phase 0:** preparing what is useful whatever the new game turns out to be. Most real work has to
-  wait for a build we can run.
+- **We plan a Godot RevaMP.** Volkan settled the main questions on 2026-12-13: see [the decisions](07-decisions.md).
+- **The current focus is learning Godot:** making games in it and modding them, on a practice game of our own, so we
+  are ready on day one. See [08-learning-godot.md](08-learning-godot.md).
+- **RevaMP for the Unity beta carries on** until the Godot version is out. After that, full focus on Godot.
 
 ## Read in this order
 
@@ -23,15 +24,16 @@ marked as guesses. Nothing here speaks for the developer.
 4. [Options](04-options.md): for multiplayer, the mod API, the catalog and our mods.
 5. [Phases](05-phases.md): what we do now, and what waits for a build.
 6. [Risks](06-risks.md).
-7. [Open decisions](07-decisions.md): the questions for Volkan.
+7. [Decisions](07-decisions.md): what Volkan decided, and what is still open.
+8. [Learning Godot](08-learning-godot.md): the current focus. Notes go in [notes/](notes/).
 
 ## In one paragraph
 
-Almost none of RevaMP's code will run on the Godot game: it patches the Unity game's own code, and that code is
-gone. What carries over is what we learned: how to keep a shared world in sync with players far apart, how
-ownership moves between players, how mods must match, how a catalog installs mods, how to test all of it. The
-developer says multiplayer is one reason for choosing Godot, so the game may well have its own. Our first choice is to
-build on it rather than compete; our own multiplayer is the fallback.
+On Unity, RevaMP is a multiplayer mod and an optimisation mod. Neither carries over: the Godot version is rewritten
+with multiplayer in mind, and our optimisations patch Unity code that is gone. So on Godot we build on the game's
+own multiplayer, and RevaMP becomes quality-of-life fixes, the mod browser and catalog, a mod API on top of the
+game's multiplayer, our mods, and what we learn about modding Godot, shared with other modders. To be ready when the
+game comes out, we are learning Godot now.
 
 ## Rules for this repository
 

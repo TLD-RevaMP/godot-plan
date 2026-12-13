@@ -1,42 +1,52 @@
-# 7. Open decisions for Volkan
+# 7. Decisions
 
-Each has a suggestion. None blocks the Unity work. Questions 1 to 6 can be settled now; 7 to 10 wait for a Godot
-build.
+Volkan decided these on 2026-12-13. The few questions still open are at the end.
 
-## Now
+## Decided
 
-1. **Do we plan a Godot RevaMP at all?**
-   Suggestion: yes, plan it, but commit to building it only after we have seen the first build (Phase 1).
+1. **We plan a Godot RevaMP.** We have to: if the Godot version takes off, players will expect RevaMP there, at
+   least its quality-of-life fixes.
 
-2. **Who sees this plan, and when?** The repo is private for now.
-   Suggestion: contributors and catalog-mod authors now; public once the first Godot build is out, so players
-   can follow and nobody mistakes our guesses for news.
+2. **The plan is public.** Players and other modders can read and follow it.
 
-3. **The practice Godot game** (Phase 0, item 6): build it now?
-   Suggestion: yes, small, on the test bench. It answers the hardest unknowns before the real build exists.
+3. **We learn Godot now.** This is the current focus: Godot's ins and outs, for making games and for modding them,
+   with a practice game of our own. It is what gives us a head start in the Godot modding scene. See
+   [08-learning-godot.md](08-learning-godot.md).
 
-4. **The catalog's game field** (Phase 0, item 4): add it now?
-   Suggestion: yes. It costs little and nothing changes for players.
+4. **The catalog gets a "which game" field.** One catalog, with each mod marked for the Unity beta or for Godot.
 
-5. **Licence for the Godot work.**
-   Suggestion: GPL-3.0 as now. Godot itself is MIT, which is compatible.
+5. **The licence stays GPL-3.0.** Godot itself is MIT, which is compatible.
 
-6. **Contacting the developer.** Who, when, and what to ask.
-   Suggestion: one short, polite message from Volkan after the first public Godot build, asking whether mod support is planned
-   and whether a multiplayer mod is welcome. Not before: the developer has said talk means little until the
-   update is out.
+6. **Volkan may try contacting the developer.** No expectations.
 
-## When we have a build
+7. **Multiplayer: we build on the game's own.** The Godot version was rewritten with multiplayer in mind, so we
+   don't write our own session. RevaMP adds to it where that helps (mods that must match, shared mod objects,
+   admin tools, bug reports). Our own multiplayer (option M2 in [04-options.md](04-options.md)) is no longer
+   planned.
 
-7. **Multiplayer: build on the game's (M1) or our own (M2)?** See [04-options.md](04-options.md#multiplayer).
-   Suggestion: M1 if the game's multiplayer exists and can be extended; otherwise M2.
+8. **The Godot work keeps the name "TLD RevaMP".** The Unity repository gets the new name (for example
+   `TLD-RevaMP-Unity`). Before that rename, see the catalog trap in [06-risks.md](06-risks.md): installed Unity
+   builds read their catalog from the current repository's name.
 
-8. **Name and home.** Keep the name "TLD RevaMP" for the Godot work? Same repository or a new one?
-   Suggestion: same name; a new repository under the org when Godot code starts, so the Unity repo stays clean.
+9. **We port all our mods that make sense on Godot.** Not ported: TerrainChoice and a terrain mod still in
+   development, because they are built on the Unity game's own terrain. RayTrace isn't maintained and isn't ported.
 
-9. **Which of our mods first?** See [04-options.md](04-options.md#our-own-mods).
-   Suggestion: HeadUnit and TvBrowser first.
+10. **After the Godot release, full focus is on Godot.** The Unity version gets fixes only, and not much of that: few
+    players are expected to stay on it if the Godot version takes off.
 
-10. **When does the Unity work go to fixes only?** See [05-phases.md](05-phases.md#when-does-the-unity-work-stop).
-    Suggestion: when the Godot version is out, playable and RevaMP runs on it; fixes only for as long as players
-    can get the Unity beta.
+## Also settled
+
+- **Optimisations don't carry over.** RevaMP's performance work targets the Unity game's code. On Godot we measure
+  the new game first and only fix what is slow there.
+- **VR:** if the game has no VR mode, a VR mod could be a separate mod in the catalog, not part of RevaMP. Not
+  planned for now. The developer has named VR as one reason for choosing Godot
+  ([01-what-we-know.md](01-what-we-know.md)), so the game may get its own.
+
+## Still open
+
+- **Two more mods that may not port.** Volkan expects two more besides TerrainChoice and the terrain mod; to be named
+  once we see the game.
+- **When the Unity repository is renamed.** Suggestion: only after a Unity release that reads its catalog from a
+  stable address (see [06-risks.md](06-risks.md)), and not before the Godot version is out.
+- **What else RevaMP offers on Godot.** A first list is in [04-options.md](04-options.md#revamp-on-godot); it is
+  settled once we have seen the game.
