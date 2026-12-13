@@ -72,5 +72,10 @@ runs every check headless and prints one line per check:
   `mods/revamp/mods/hookdemo` hooks five methods. `python3 practice/tools/l2bcheck.py` exports the game and checks
   it: every script rebuilt, each hook kind, and two hooked players.
 
+- `mods/revamp/mods/beacon`: a mod with a shared object (milestone L4): a coloured beacon every player sees. B puts
+  one down, N recolours the nearest. `python3 practice/tools/l4check.py` checks the join check (matching and
+  mismatched mods) and the beacon with a host and a joiner.
+
 What we found: [../notes/modding-an-exported-godot-game.md](../notes/modding-an-exported-godot-game.md) and
-[../notes/hooks-on-a-token-build.md](../notes/hooks-on-a-token-build.md).
+[../notes/hooks-on-a-token-build.md](../notes/hooks-on-a-token-build.md) and
+[../notes/mod-multiplayer-on-godot.md](../notes/mod-multiplayer-on-godot.md).

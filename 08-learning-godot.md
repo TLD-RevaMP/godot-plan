@@ -92,6 +92,10 @@ The order of the rest can change once we know the language.
   passes avrt's 14 functions through and redirects the game's `GetProcAddress`. Same boot assembly and mods as on
   Linux; Harmony patches as before; no launch option needed under Proton, and no game file changes
   (`practice-cs/tools/l3bcheck.py`). Not yet tried on a real Windows machine.
+- **L4: done (2026-12-13).** On top of the game's own multiplayer, with nothing in the game hooked: mods must match
+  at join (Godot's join authentication; a joiner with another mod version is refused with the reason), and a mod
+  shares its own objects (the beacon: shared by the joiner, recoloured by both, same place on both machines).
+  `practice/tools/l4check.py`. Details: [notes/mod-multiplayer-on-godot.md](notes/mod-multiplayer-on-godot.md).
 - Still to do inside Track 1: terrain built on threads with levels of detail, large-world precision, the Jolt
   physics engine, profiling, and the exported builds (GDScript and C#).
 

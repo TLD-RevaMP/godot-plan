@@ -19,14 +19,23 @@ extends Node
 ## obj is the object the method runs on (null for a static method).
 ##
 ## `-- --revamp-rebuild-all` rebuilds every game script without hooks: a check of the rebuilding itself.
+##
+## Multiplayer (mp.gd, milestone L4): mods must match when a player joins (Godot's join authentication), and mods
+## can share their own objects over the game's own multiplayer session (`register_type`, then `mp.share`).
+## A mod may also have `func ready(loader)`, called once the game is running.
 
 const Detok := preload("detok.gd")
 const Hooker := preload("hooker.gd")
+const Mp := preload("mp.gd")
 const ZIP_DIR := "user://revamp"
+const VERSION := "0.1.0"
 
 var hooks := {}        # "res://path.gd::method" -> {"before": [], "instead": [], "after": []}
 var mods: Array = []   # the mods' objects, kept alive for their hooks
 var report := {"mods": [], "rebuilt": [], "errors": []}
+var mod_info: Array = []  # {"name", "version", "hash"} per mod, what must match between players
+var types := {}           # shared object types: name -> {"create": Callable, "apply": Callable}
+var mp: Node              # the multiplayer layer (mp.gd), from _ready on
 
 
 func _init() -> void:
@@ -86,12 +95,62 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	mp = Mp.new()
+	mp.name = "Mp"
+	mp.loader = self
+	add_child(mp)
 	get_tree().process_frame.connect(_verify, CONNECT_ONE_SHOT)
+	get_tree().process_frame.connect(_mods_ready, CONNECT_ONE_SHOT)
+
+
+func _mods_ready() -> void:
+	for mod in mods:
+		if mod.has_method("ready"):
+			mod.ready(self)
+
+
+## For mods: a type of object to share between players. create(state) -> Node3D makes what it looks like (on every
+## machine); apply(object, state) shows a new state (on every machine, whenever it changes).
+func register_type(type_name: String, create: Callable, apply: Callable) -> void:
+	types[type_name] = {"create": create, "apply": apply}
+
+
+## What has to match between two players: RevaMP's version and every mod's name, version and file hash.
+func identity() -> Dictionary:
+	return {"revamp": VERSION, "mods": mod_info}
+
+
+## Why a joiner with `other` (its identity()) can't play with this host; "" if it can.
+func compare(other: Variant) -> String:
+	if typeof(other) != TYPE_DICTIONARY or not other.has("mods"):
+		return "the joiner has no RevaMP"
+	if str(other.get("revamp", "")) != VERSION:
+		return "RevaMP %s here, %s on the joiner" % [VERSION, other.get("revamp", "?")]
+	var mine := {}
+	for m in mod_info:
+		mine[m["name"]] = m
+	var theirs := {}
+	for m in other["mods"]:
+		theirs[str(m.get("name", ""))] = m
+	var problems := PackedStringArray()
+	for name: String in mine:
+		if not theirs.has(name):
+			problems.append("the joiner lacks %s %s" % [name, mine[name]["version"]])
+		elif str(theirs[name].get("version", "")) != mine[name]["version"]:
+			problems.append("%s is %s here, %s on the joiner" % [name, mine[name]["version"], theirs[name].get("version", "?")])
+		elif str(theirs[name].get("hash", "")) != mine[name]["hash"]:
+			problems.append("%s %s differs between the two (not the same files)" % [name, mine[name]["version"]])
+	for name: String in theirs:
+		if not mine.has(name):
+			problems.append("the joiner has %s %s, the host doesn't" % [name, theirs[name].get("version", "?")])
+	return "; ".join(problems)
 
 
 ## Once the game runs: is each rebuilt script the one the game loaded? A script compiled from text keeps its
 ## source_code; the game's own token file has none.
 func _verify() -> void:
+	if report["rebuilt"].is_empty():
+		return
 	var active := 0
 	for path: String in report["rebuilt"]:
 		var s := load(path) as GDScript
@@ -156,7 +215,24 @@ func _load_mods(dir: String) -> void:
 			mod.register(self)
 		mods.append(mod)
 		report["mods"].append(name)
+		var version = mod.get("VERSION")
+		mod_info.append({"name": name, "version": str(version) if version != null else "0",
+			"hash": _hash_dir(dir.path_join(name))})
 	_say("mods: %s" % (", ".join(report["mods"]) if not report["mods"].is_empty() else "none"))
+
+
+## One hash over every file of a mod (names and contents), so two players' copies can be compared.
+func _hash_dir(dir: String) -> String:
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	var files := Array(DirAccess.get_files_at(dir))
+	files.sort()
+	for f: String in files:
+		if f.ends_with(".uid"):
+			continue
+		ctx.update(f.to_utf8_buffer())
+		ctx.update(FileAccess.get_file_as_bytes(dir.path_join(f)))
+	return ctx.finish().hex_encode()
 
 
 ## The game's script as text: rebuilt from its token file, or read as is if the game ships text.

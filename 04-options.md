@@ -101,6 +101,10 @@ rules on top (limits, mods must match, ownership).
 Write the next API down now in engine-neutral terms (what it does, not which types it uses), so it can become A1 or
 A2 quickly. Keep the same limits and the same rules for mods that must match.
 
+**First version built on the practice game (L4, 2026-12-13):** mods must match at join, and shared mod objects with
+owners and edits, all on top of Godot's own multiplayer (option A2). What is still missing next to the Unity MpApi
+is listed in [notes/mod-multiplayer-on-godot.md](notes/mod-multiplayer-on-godot.md#next-to-the-unity-mpapi).
+
 ## Mod browser and catalog
 
 - **One catalog for both games.** Add a field saying which game a mod is for (`unity-beta` or `godot`), and the
