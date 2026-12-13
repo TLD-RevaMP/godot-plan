@@ -63,7 +63,8 @@ loader for GDScript games (v6 for Godot 3, v7 for Godot 4). Games that ship it i
   follow-up in November 2025). There were workarounds, but this needs testing early.
 - [fact] BepInEx does not support Godot.
 - [our view] We found no ready-made injector that loads C# mods into a Godot C# game that doesn't load mods
-  itself. We would have to build one: a native proxy library that starts .NET code, or a patched game assembly.
+  itself. **We built one (L3):** a native shim in front of Godot's lookup of the .NET host, for Linux builds; see
+  [notes/modding-a-godot-csharp-game.md](notes/modding-a-godot-csharp-game.md).
 
 ## Networking in Godot
 
@@ -86,7 +87,7 @@ Points 3 and 4 are what Harmony gives us today. In Godot it depends on the game:
 | The game is | How hard | Why |
 | --- | --- | --- |
 | Godot 4, GDScript | Getting in: done (L2). Hooks: our own work | `override.cfg` gets our code in, and swapping a node's script changes its methods (tested). Hooks in the middle of methods and on static code need our own loader (see below). GDScript is slower per frame than our C# |
-| Godot 4, C# | Hard at first | We build our own injector, then Harmony (milestone L3). Mixed games (C# code, GDScript UI) need both toolsets |
+| Godot 4, C# | Getting in and Harmony: done on Linux builds (L3) | Our own native shim starts our .NET code before the game's, and Harmony 2.4.3 patches the game on .NET 10 (tested). Windows and Proton need the shim as a proxy DLL (L3b). Mixed games (C# code, GDScript UI) need both toolsets |
 | Godot 3 | Doable, older tools | Mod Loader v6 has no hooks, only script extensions |
 
 **Decided (2026-12-13): we plan on our own.** We don't expect official mod support, a mod loader or hooks from the

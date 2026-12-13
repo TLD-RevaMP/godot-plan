@@ -61,6 +61,7 @@ All on the exported practice game, as if we didn't have its source:
 | L2 | A mod gets into the exported GDScript build from outside and changes what a game method does |
 | L2b | Our own loader puts a hook inside a method of a token build (before, after or instead), by rebuilding that script on the player's machine from the game's own tokens; no game code shipped |
 | L3 | The same in the C# build, with our own loader and Harmony |
+| L3b | The same C# loader for a Windows build, also under Proton: the shim as a proxy DLL next to the game |
 | L4 | A mod shares its own object over the game's multiplayer session, and a mismatched mod is refused at join |
 | L5 | The bug report bundle and a catalog install work on the practice game |
 | L6 | A test script drives the practice game through the bridge on the test bench |
@@ -82,6 +83,11 @@ The order of the rest can change once we know the language.
   tokens on the player's machine, adds hooks, and has the game load them: before, instead and after hooks, on a
   physics method and a static method, alone and with two players, all checks passing (`practice/tools/l2bcheck.py`).
   Details: [notes/hooks-on-a-token-build.md](notes/hooks-on-a-token-build.md).
+- **L3: done (2026-12-13), Linux builds.** A native shim (`LD_PRELOAD`) gets our boot assembly into the exported C#
+  game before the game's own code loads; it loads mods into the game's load context, and Harmony 2.4.3 patches an
+  instance and a static method on .NET 10. .NET's own startup hooks don't run in Godot (tested). Check:
+  `practice-cs/tools/l3check.py`. Details: [notes/modding-a-godot-csharp-game.md](notes/modding-a-godot-csharp-game.md).
+  Windows and Proton need the shim as a proxy DLL (L3b).
 - Still to do inside Track 1: terrain built on threads with levels of detail, large-world precision, the Jolt
   physics engine, profiling, and the exported builds (GDScript and C#).
 

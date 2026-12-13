@@ -71,7 +71,9 @@ So RevaMP brings its own way in, for either language:
   and loads those instead. We never ship the game's code: only the instructions for where a hook goes. This is the
   Godot version of what Harmony does for us today, and nobody offers it yet. **Proven on the practice game
   (L2b, 2026-12-13):** see [notes/hooks-on-a-token-build.md](notes/hooks-on-a-token-build.md).
-- **C# game:** our own injector that starts .NET code, then Harmony (milestone L3).
+- **C# game:** our own injector that starts .NET code, then Harmony. **Proven on Linux builds (L3, 2026-12-13);**
+  Windows and Proton need the same shim as a proxy DLL (L3b). See
+  [notes/modding-a-godot-csharp-game.md](notes/modding-a-godot-csharp-game.md).
 - **If the game ever gets official mod support or ships a loader,** we work with it instead of around it.
 
 ## The mod API
