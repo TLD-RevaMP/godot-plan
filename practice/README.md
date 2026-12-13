@@ -1,0 +1,58 @@
+# The practice game
+
+A small Godot 4 game of our own for learning Godot (see [../08-learning-godot.md](../08-learning-godot.md)): a car on
+a road through hills, items to carry, saving and loading, and two or more players over Godot's own multiplayer. All
+code and shapes are ours. Nothing here comes from The Long Drive.
+
+It is GDScript only, so it runs with the standard Godot download. A C# version comes with milestone L3.
+
+![The car on the road in the practice game](docs/l1-screenshot.png)
+
+## Running it
+
+You need [Godot 4.8](https://godotengine.org/download) (the standard build).
+
+    godot --path practice                          # a menu: play alone, host, join
+    godot --path practice -- --single              # straight into the world
+    godot --path practice -- --host                # host on port 27150
+    godot --path practice -- --join=192.0.2.10     # join a host
+
+Keys: **WASD** walk or drive, **mouse** look, **E** get in or out of the car, **F** pick up or drop what you look
+at, **Space** jump or brake, **F5** save, **F9** load (host only), **Esc** frees the mouse.
+
+## What is in it
+
+| File | What it does |
+| --- | --- |
+| `scripts/game.gd` | Autoload `Game`: command line, input actions |
+| `scripts/main.gd` | The world, starting alone, hosting or joining, the host's say over who drives and carries what, saving and loading |
+| `scripts/terrain.gd` | Ground from the seed in 64 m chunks around the players and the car, with the road along x = 0 |
+| `scripts/car.gd` | The car (`VehicleBody3D`), simulated by whoever drives it |
+| `scripts/item.gd` | Crates, canisters and tyres, simulated by whoever holds them, otherwise by the host |
+| `scripts/player.gd` | Walking, looking, carrying, getting in and out, safe teleports |
+| `scripts/test_runner.gd` | The scripted L1 checks |
+| `tools/l1check.py` | Runs the checks headless: alone, then a host and a joiner together |
+
+### How multiplayer works here
+
+- The host runs the world. Each player moves their own body and sends its position.
+- The car and the items have one **holder** each. The host decides who: a player asks (`request_take`), the host
+  answers everyone (`set_holder`). The holder simulates the thing and sends its position through a
+  `MultiplayerSynchronizer`; everyone else shows a frozen copy. When the holder lets go, it sends where the thing
+  is and how fast it moves, and the host carries on from there.
+- This is the same idea as RevaMP's ownership on the Unity game, built from Godot's own pieces.
+
+## The checks
+
+    python3 practice/tools/l1check.py --godot /path/to/godot
+
+runs every check headless and prints one line per check:
+
+- **alone:** the player stands on the ground; the car rests on the road, drives, stays upright, turns and stops;
+  getting in and out; looking at an item, picking it up, carrying it, dropping it on the ground; saving, moving
+  everything, loading it back.
+- **together:** a host and a joiner on one machine. The joiner walks, drives the car and carries an item; the host
+  carries one too. Both machines must agree where everything is, a held item can't be taken by another player, and
+  both build the same ground.
+
+`--only shot` takes one picture with the real renderer (it needs a display).

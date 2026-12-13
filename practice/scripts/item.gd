@@ -1,0 +1,102 @@
+class_name Item
+extends RigidBody3D
+## Something to pick up and carry: a crate, a canister or a tyre. Whoever holds it moves it and sends its
+## position; when nobody holds it, the host simulates it.
+
+enum Kind { CRATE, CANISTER, TYRE }
+
+var kind: int = Kind.CRATE
+var holder := 0                # peer id of whoever carries it; 0 = nobody (the host simulates it)
+var main: Main
+
+
+func _ready() -> void:
+	main = get_node("/root/Main") as Main
+	add_to_group("shared")
+	freeze_mode = RigidBody3D.FREEZE_MODE_STATIC   # see Car: a moved kinematic body hits things
+	continuous_cd = true
+	var mat := StandardMaterial3D.new()
+	var mesh: Mesh
+	var shape: Shape3D
+	match kind:
+		Kind.CRATE:
+			mass = 10.0
+			mat.albedo_color = Color(0.55, 0.4, 0.22)
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.6, 0.6, 0.6)
+			mesh = bm
+			var bs := BoxShape3D.new()
+			bs.size = bm.size
+			shape = bs
+		Kind.CANISTER:
+			mass = 20.0
+			mat.albedo_color = Color(0.75, 0.1, 0.08)
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.2, 0.5, 0.35)
+			mesh = bm
+			var bs := BoxShape3D.new()
+			bs.size = bm.size
+			shape = bs
+		_:
+			mass = 15.0
+			mat.albedo_color = Color(0.06, 0.06, 0.06)
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.35
+			cm.bottom_radius = 0.35
+			cm.height = 0.22
+			mesh = cm
+			var cs := CylinderShape3D.new()
+			cs.radius = 0.35
+			cs.height = 0.22
+			shape = cs
+	(mesh as PrimitiveMesh).material = mat
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	add_child(mi)
+	var col := CollisionShape3D.new()
+	col.shape = shape
+	add_child(col)
+
+	var sync := MultiplayerSynchronizer.new()
+	sync.name = "Sync"
+	var cfg := SceneReplicationConfig.new()
+	for prop in [".:position", ".:rotation"]:
+		cfg.add_property(prop)
+		cfg.property_set_replication_mode(prop, SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
+	sync.replication_config = cfg
+	add_child(sync)
+
+
+func _physics_process(_delta: float) -> void:
+	var mine := main.online() and is_multiplayer_authority()
+	# Copies don't simulate, a carried item follows the hand, and nothing falls where the ground isn't built yet.
+	var want_freeze := not mine or holder != 0 or not main.terrain.has_ground(global_position)
+	if freeze != want_freeze:
+		freeze = want_freeze
+	# A carried item touches nothing: it jumps to the hand when picked up, and passes through the world in it.
+	var layer := 0 if holder != 0 else 1
+	if collision_layer != layer:
+		collision_layer = layer
+		collision_mask = layer
+
+
+## The carrier moves it to its hand every physics frame.
+func carry_to(xf: Transform3D) -> void:
+	if is_multiplayer_authority():
+		global_transform = xf
+
+
+## Puts the item somewhere, at rest (loading a save).
+func place(xf: Transform3D) -> void:
+	global_transform = xf
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+
+
+## Called on every machine when the host changes who holds it (see Main.set_holder).
+func released(xf: Transform3D, lin: Vector3, ang: Vector3) -> void:
+	global_transform = xf
+	if is_multiplayer_authority():
+		freeze = false
+		linear_velocity = lin
+		angular_velocity = ang

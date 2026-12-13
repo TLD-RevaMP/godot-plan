@@ -1,0 +1,443 @@
+extends Node
+## Scripted checks for milestone L1, run headless.
+##   alone:     -- --single --test=single --results=r.json --save=s.json
+##   together:  -- --host --test=mp --results=h.json   and   -- --join --test=mp --results=c.json
+## In the two-player run the host leads: it asks the joiner (over RPC) to walk, drive and carry, then compares
+## what both machines see. Results are JSON: {"test", "checks": [{"name", "ok", "detail"}], "info": {}}.
+
+var main: Main
+var results := {"test": "", "role": "", "checks": [], "info": {}}
+var failed := false
+var answers := {}              # host: action -> the joiner's answer
+var quit_asked := false        # joiner: the host said we are done
+var phase := "start"
+var car_trace: Array[String] = []
+
+
+func _ready() -> void:
+	main = get_parent() as Main
+	results["test"] = Game.test
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var limit := get_tree().create_timer(240.0, true, false, true)
+	limit.timeout.connect(func() -> void:
+		check("finished in time", false, "stopped after 240 s")
+		_finish())
+	results["info"]["godot"] = Engine.get_version_info()["string"]
+	results["info"]["physics_engine"] = str(ProjectSettings.get_setting("physics/3d/physics_engine"))
+	match Game.test:
+		"single":
+			results["role"] = "single"
+			await _single()
+		"shot":
+			results["role"] = "shot"
+			await _shot()
+		"mp":
+			if multiplayer.is_server():
+				results["role"] = "host"
+				await _mp_host()
+			else:
+				results["role"] = "joiner"
+				await _mp_joiner()
+		_:
+			check("known test", false, Game.test)
+	_finish()
+
+
+# --- helpers ------------------------------------------------------------------------------------------------------
+
+func check(check_name: String, ok: bool, detail: Variant = "") -> void:
+	results["checks"].append({"name": check_name, "ok": ok, "detail": str(detail)})
+	if not ok:
+		failed = true
+	print("[check] %s  %s  %s" % ["PASS" if ok else "FAIL", check_name, str(detail)])
+
+
+func seconds(s: float) -> void:
+	for i in int(s * Engine.physics_ticks_per_second):
+		await get_tree().physics_frame
+
+
+func wait_until(cond: Callable, timeout: float) -> bool:
+	var frames := int(timeout * Engine.physics_ticks_per_second)
+	for i in frames:
+		if cond.call():
+			return true
+		await get_tree().physics_frame
+	return cond.call()
+
+
+func _finish() -> void:
+	results["ok"] = not failed
+	if failed:
+		results["info"]["car_trace"] = car_trace
+	if Game.results_path != "":
+		var f := FileAccess.open(Game.results_path, FileAccess.WRITE)
+		if f:
+			f.store_string(JSON.stringify(results, "\t"))
+			f.close()
+	print("[check] DONE %s" % ("PASS" if not failed else "FAIL"))
+	get_tree().quit(0 if not failed else 1)
+
+
+func _local_player() -> Player:
+	# A lambda captures local variables by value: assigning `me` inside it would change only its own copy.
+	await wait_until(func() -> bool: return main.local_player() != null, 20.0)
+	return main.local_player()
+
+
+func _height_under(n: Node3D) -> float:
+	return n.global_position.y - main.terrain.height_at(n.global_position.x, n.global_position.z)
+
+
+func _v(v: Vector3) -> String:
+	return "(%.2f, %.2f, %.2f)" % [v.x, v.y, v.z]
+
+
+# --- the same steps in both runs ----------------------------------------------------------------------------------
+
+## Gets in, drives forward, turns, stops, gets out. Returns how far the car went.
+func drive(me: Player, secs: float, with_checks: bool) -> float:
+	var car := main.car
+	me.teleport(car.global_position + car.global_basis.x * 2.5)
+	await seconds(0.1)
+	me.use()
+	var in_car := await wait_until(func() -> bool: return me.driving == car, 5.0)
+	if with_checks:
+		check("player gets into the car", in_car)
+	if not in_car:
+		return 0.0
+	car.use_test_input = true
+	car.braking = false
+	car.throttle = 1.0
+	car.steer_input = 0.0
+	var start := car.global_position
+	var fwd := car.global_basis.z
+	await seconds(secs)
+	var moved := car.global_position - start
+	if with_checks:
+		results["info"]["drive_metres"] = moved.length()
+		results["info"]["drive_speed"] = car.linear_velocity.length()
+		check("car drives forward", moved.length() > 30.0 and moved.normalized().dot(fwd) > 0.8,
+			"%.1f m in %.0f s, along its front %.2f, speed %.1f m/s" % [moved.length(), secs, moved.normalized().dot(fwd), car.linear_velocity.length()])
+		check("car stays upright and on the road", car.global_basis.y.y > 0.9 and absf(car.global_position.x) < 6.0,
+			"up %.2f, x %.2f" % [car.global_basis.y.y, car.global_position.x])
+		# Slow down, then turn.
+		car.throttle = 0.0
+		car.braking = true
+		await wait_until(func() -> bool: return car.linear_velocity.length() < 8.0, 10.0)
+		car.braking = false
+		car.throttle = 0.4
+		car.steer_input = 1.0
+		var yaw0 := car.global_rotation.y
+		await seconds(3.0)
+		var turned := rad_to_deg(absf(angle_difference(yaw0, car.global_rotation.y)))
+		check("car turns", turned > 25.0, "%.0f degrees in 3 s" % turned)
+		car.steer_input = 0.0
+	car.throttle = 0.0
+	car.braking = true
+	var stopped := await wait_until(func() -> bool: return car.linear_velocity.length() < 0.2, 15.0)
+	if with_checks:
+		check("car brakes to a stop", stopped, "%.2f m/s" % car.linear_velocity.length())
+	car.use_test_input = false
+	car.braking = false
+	phase = "exit"
+	me.use()
+	var out := await wait_until(func() -> bool: return me.driving == null and car.holder == 0, 5.0)
+	if with_checks:
+		check("player gets out", out)
+	return moved.length()
+
+
+## Walks to an item, picks it up by looking at it, carries it, drops it. Returns where it came to rest.
+func carry(me: Player, item: Item, with_checks: bool) -> Vector3:
+	var start := item.global_position
+	var stand := item.global_position + Vector3(1.8, 0, 0)
+	stand.y = main.terrain.height_at(stand.x, stand.z) + 0.1
+	me.teleport(stand)
+	await seconds(0.5)
+	me.aim_at(item.global_position)
+	var seen := me.looked_at_item() == item
+	if with_checks:
+		check("player sees the item it looks at", seen)
+	me.grab_or_drop()
+	var holding := await wait_until(func() -> bool: return me.held == item, 5.0)
+	if with_checks:
+		check("player picks up the item", holding)
+	if not holding:
+		return item.global_position
+	me.use_test_input = true
+	me.test_move = Vector2(0, 1)
+	await seconds(2.0)
+	me.test_move = Vector2.ZERO
+	me.use_test_input = false
+	if with_checks:
+		check("the item goes with the player", item.global_position.distance_to(me.global_position) < 3.0
+			and item.global_position.distance_to(start) > 4.0, "moved %.1f m" % item.global_position.distance_to(start))
+	me.grab_or_drop()
+	await wait_until(func() -> bool: return item.holder == 0, 5.0)
+	var t0 := Engine.get_physics_frames()
+	await _wait_rest(item, 20.0)
+	results["info"]["item_rest_seconds"] = (Engine.get_physics_frames() - t0) / float(Engine.physics_ticks_per_second)
+	results["info"]["item_rest_where"] = "%s slope %.2f" % [_v(item.global_position), _slope(item.global_position)]
+	await seconds(0.5)
+	if with_checks:
+		var above := _height_under(item)
+		check("the dropped item lands on the ground", above > -0.1 and above < 0.8 and item.linear_velocity.length() < 0.2,
+			"%.2f m above the ground, %.2f m/s" % [above, item.linear_velocity.length()])
+	return item.global_position
+
+
+# --- alone --------------------------------------------------------------------------------------------------------
+
+func _single() -> void:
+	var me := await _local_player()
+	check("the player spawns", me != null)
+	if me == null:
+		return
+	check("the player stands on the ground", await wait_until(func() -> bool: return me.is_on_floor(), 10.0),
+		"%.2f m above it" % _height_under(me))
+	var car := main.car
+	await _wait_rest(car, 10.0)
+	var above := _height_under(car)
+	check("the car rests on the road", above > 0.0 and above < 1.2 and car.global_basis.y.y > 0.98,
+		"origin %.2f m above the road, up %.3f" % [above, car.global_basis.y.y])
+
+	phase = "drive"
+	await drive(me, 8.0, true)
+	phase = "carry"
+	await carry(me, main.items.get_node("Item0") as Item, true)
+
+	# Save, move things, load: everything is back.
+	var path := Game.save_path
+	phase = "save"
+	check("save", main.save_game(path))
+	var car_at := car.global_position
+	var item := main.items.get_node("Item1") as Item
+	var item_at := item.global_position
+	var me_at := me.global_position
+	car.place(Transform3D(car.global_basis, car_at + Vector3(0, 3, 60)))
+	item.place(Transform3D(Basis(), item_at + Vector3(5, 2, 5)))
+	me.teleport(me_at + Vector3(0, 0, 30))
+	await seconds(1.0)
+	check("load", main.load_game(path))
+	await seconds(0.25)
+	results["info"]["ground_probe_under_car"] = _probe(car_at)
+	check("the car is back where it was saved", car.global_position.distance_to(car_at) < 0.3, _v(car.global_position - car_at))
+	check("the item is back where it was saved", item.global_position.distance_to(item_at) < 0.3, _v(item.global_position - item_at))
+	check("the player is back where it was saved", me.global_position.distance_to(me_at) < 0.3, _v(me.global_position - me_at))
+	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+	check("the save holds all items", typeof(data) == TYPE_DICTIONARY and (data["items"] as Dictionary).size() == main.ITEM_COUNT)
+
+
+# --- two players: the host leads ----------------------------------------------------------------------------------
+
+func _mp_host() -> void:
+	var me := await _local_player()
+	var joined := await wait_until(func() -> bool: return main.players.get_child_count() == 2, 60.0)
+	check("a second player joins", joined)
+	if not joined:
+		return
+	var peer := 0
+	for p in main.players.get_children():
+		if p.name.to_int() != 1:
+			peer = p.name.to_int()
+	var remote := main.players.get_node(str(peer)) as Player
+	await seconds(3.0)
+
+	# 1. The joiner walks.
+	var p0 := remote.global_position
+	var a := await ask(peer, "walk", {})
+	await seconds(0.5)
+	var r := await ask(peer, "report", {})
+	check("the host sees the joiner walk", remote.global_position.distance_to(p0) > 3.0, "%.1f m" % remote.global_position.distance_to(p0))
+	if r.has("me"):
+		check("both agree where the joiner is", remote.global_position.distance_to(r["me"]) < 0.3,
+			"%.3f m apart" % remote.global_position.distance_to(r["me"]))
+
+	# 2. The joiner drives the car; the host sees it move, and both agree where it stops.
+	var car := main.car
+	var c0 := car.global_position
+	a = await ask(peer, "drive", {"seconds": 5.0})
+	check("the joiner drove", float(a.get("metres", 0.0)) > 20.0, "%.1f m on the joiner's machine" % float(a.get("metres", 0.0)))
+	await seconds(2.0)
+	r = await ask(peer, "report", {})
+	check("the host sees the car move", car.global_position.distance_to(c0) > 20.0, "%.1f m" % car.global_position.distance_to(c0))
+	check("the car is back with the host", car.holder == 0 and car.is_multiplayer_authority())
+	if r.has("car"):
+		check("both agree where the car is", car.global_position.distance_to(r["car"]) < 0.5,
+			"%.3f m apart" % car.global_position.distance_to(r["car"]))
+
+	# 3. The joiner carries an item; the host sees where it lands.
+	var it1 := main.items.get_node("Item1") as Item
+	var i0 := it1.global_position
+	a = await ask(peer, "carry", {"item": "Item1"})
+	await seconds(2.0)
+	r = await ask(peer, "report", {})
+	check("the host sees the joiner carry an item", it1.global_position.distance_to(i0) > 3.0, "%.1f m" % it1.global_position.distance_to(i0))
+	if r.has("items"):
+		check("both agree where that item lies", it1.global_position.distance_to(r["items"]["Item1"]) < 0.3,
+			"%.3f m apart" % it1.global_position.distance_to(r["items"]["Item1"]))
+
+	# 4. The host carries an item; the joiner sees it.
+	var it2 := main.items.get_node("Item2") as Item
+	await carry(me, it2, false)
+	await seconds(1.0)
+	r = await ask(peer, "report", {})
+	if r.has("items"):
+		check("the joiner sees where the host's item lies", it2.global_position.distance_to(r["items"]["Item2"]) < 0.3,
+			"%.3f m apart" % it2.global_position.distance_to(r["items"]["Item2"]))
+
+	# 5. Nobody takes what another player holds.
+	var it3 := main.items.get_node("Item3") as Item
+	me.teleport(it3.global_position + Vector3(1.8, 0, 0))
+	await seconds(0.1)
+	me.grab(it3)
+	var mine := await wait_until(func() -> bool: return me.held == it3, 5.0)
+	a = await ask(peer, "grab", {"item": "Item3"})
+	check("a held item can't be taken", mine and not bool(a.get("got", true)) and it3.holder == 1,
+		"host holds it: %s, joiner got it: %s" % [mine, a.get("got", "?")])
+	me.drop()
+	await wait_until(func() -> bool: return it3.holder == 0, 5.0)
+
+	# 6. Both machines build the same ground.
+	r = await ask(peer, "report", {})
+	var same := r.has("heights")
+	if same:
+		var mine_h := _heights()
+		for i in mine_h.size():
+			same = same and is_equal_approx(mine_h[i], float(r["heights"][i]))
+	check("both machines build the same ground", same)
+
+	results["info"]["joiner"] = peer
+	await ask(peer, "quit", {})
+
+
+func _heights() -> Array:
+	var out := []
+	for i in 12:
+		out.append(main.terrain.height_at(i * 37.3 - 200.0, i * 91.7 - 500.0))
+	return out
+
+
+## Host: asks the joiner to do something and waits for its answer.
+func ask(peer: int, action: String, args: Dictionary) -> Dictionary:
+	answers.erase(action)
+	do_action.rpc_id(peer, action, args)
+	await wait_until(func() -> bool: return answers.has(action), 60.0)
+	if not answers.has(action):
+		check("the joiner answers '%s'" % action, false)
+		return {}
+	return answers[action]
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func action_done(action: String, answer: Dictionary) -> void:
+	answers[action] = answer
+
+
+## Joiner: does what the host asks, then answers.
+@rpc("authority", "call_remote", "reliable")
+func do_action(action: String, args: Dictionary) -> void:
+	var me := main.local_player()
+	var answer := {}
+	match action:
+		"walk":
+			me.use_test_input = true
+			me.test_move = Vector2(0, 1)
+			await seconds(1.5)
+			me.test_move = Vector2.ZERO
+			me.use_test_input = false
+		"drive":
+			answer["metres"] = await drive(me, float(args.get("seconds", 5.0)), false)
+		"carry":
+			await carry(me, main.items.get_node(String(args["item"])) as Item, false)
+		"grab":
+			var it := main.items.get_node(String(args["item"])) as Item
+			me.teleport(it.global_position + Vector3(-1.8, 0, 0))
+			await seconds(0.1)
+			me.grab(it)
+			await seconds(2.0)
+			answer["got"] = me.held == it
+		"report":
+			answer["me"] = me.global_position
+			answer["car"] = main.car.global_position
+			var positions := {}
+			for it in main.items.get_children():
+				positions[it.name] = (it as Node3D).global_position
+			answer["items"] = positions
+			answer["heights"] = _heights()
+		"quit":
+			quit_asked = true
+	action_done.rpc_id(1, action, answer)
+
+
+func _mp_joiner() -> void:
+	var me := await _local_player()
+	check("this player appears on the joiner", me != null)
+	check("the host's player appears on the joiner",
+		await wait_until(func() -> bool: return main.players.get_node_or_null("1") != null, 20.0))
+	await wait_until(_joiner_done, 200.0)
+	check("the host finished the run", quit_asked)
+	await seconds(0.5)
+
+
+func _joiner_done() -> bool:
+	if quit_asked:
+		return true
+	var peer := multiplayer.multiplayer_peer
+	return peer == null or peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED
+
+
+func _slope(p: Vector3) -> float:
+	var t := main.terrain
+	return Vector2(t.height_at(p.x + 1, p.z) - t.height_at(p.x - 1, p.z), t.height_at(p.x, p.z + 1) - t.height_at(p.x, p.z - 1)).length() / 2.0
+
+
+## Casts down at a point: the ground's collision height minus the height the terrain says it has.
+func _probe(p: Vector3) -> String:
+	var h := main.terrain.height_at(p.x, p.z)
+	var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, h + 50, p.z), Vector3(p.x, h - 50, p.z))
+	q.exclude = [main.car.get_rid()]
+	var hit := main.get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return "%s:none" % _v(p)
+	return "%s:%+.2f(%s)" % [_v(p), (hit["position"] as Vector3).y - h, (hit["collider"] as Node).get_parent().name]
+
+
+func _physics_process(_delta: float) -> void:
+	if Engine.get_physics_frames() % 15 == 0 and main and main.car:
+		var c := main.car
+		var line := "%s %s v%.1f h%.1f fr%s hold%d" % [phase, _v(c.global_position), c.linear_velocity.length(),
+			_height_under(c), c.freeze, c.holder]
+		if car_trace.is_empty() or car_trace[-1] != line:
+			car_trace.append(line)
+
+
+## Waits until a body has been still for a whole second (or the time runs out).
+func _wait_rest(body: RigidBody3D, timeout: float) -> void:
+	var still := 0
+	for i in int(timeout * Engine.physics_ticks_per_second):
+		still = still + 1 if body.linear_velocity.length() < 0.05 else 0
+		if still >= Engine.physics_ticks_per_second:
+			return
+		await get_tree().physics_frame
+
+
+## A picture for people to look at: the player beside the car on the road, the items behind. Needs a real display.
+func _shot() -> void:
+	var me := await _local_player()
+	if me == null:
+		check("the player spawns", false)
+		return
+	await seconds(2.0)
+	var car := main.car
+	me.teleport(car.global_position + Vector3(-5.5, 0, -7.0))
+	await seconds(0.5)
+	me.aim_at(car.global_position + Vector3(-1.0, 0.3, 0))
+	await seconds(1.0)
+	var path := Game.results_path.get_basename() + ".png"
+	var err := get_viewport().get_texture().get_image().save_png(path)
+	check("screenshot saved", err == OK, path)

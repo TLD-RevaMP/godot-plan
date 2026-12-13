@@ -13,7 +13,8 @@ marked as guesses. Nothing here speaks for the developer.
   What we know comes from the developer's forum replies and test videos.
 - **We plan a Godot RevaMP.** Volkan settled the main questions on 2026-12-13: see [the decisions](07-decisions.md).
 - **The current focus is learning Godot:** making games in it and modding them, on a practice game of our own, so we
-  are ready on day one. See [08-learning-godot.md](08-learning-godot.md).
+  are ready on day one. See [08-learning-godot.md](08-learning-godot.md). Milestone L1 is done: the
+  [practice game](practice/) has a car, a road, items, saving and two-player multiplayer.
 - **RevaMP for the Unity beta carries on** until the Godot version is out. After that, full focus on Godot.
 
 ## Read in this order
@@ -34,6 +35,10 @@ with multiplayer in mind, and our optimisations patch Unity code that is gone. S
 own multiplayer, and RevaMP becomes quality-of-life fixes, the mod browser and catalog, a mod API on top of the
 game's multiplayer, our mods, and what we learn about modding Godot, shared with other modders. To be ready when the
 game comes out, we are learning Godot now.
+
+## Licence
+
+The practice game and any other code here are GPL-3.0 ([COPYING](COPYING)), like TLD RevaMP.
 
 ## Rules for this repository
 

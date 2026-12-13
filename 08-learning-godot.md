@@ -66,6 +66,14 @@ All on the exported practice game, as if we didn't have its source:
 
 L1 and L2 come first. The order of the rest can change once we know whether The Long Drive is GDScript or C#.
 
+### Status
+
+- **L1: done (2026-12-13).** The practice game is in [practice/](practice/): GDScript, Godot 4.8. Its scripted
+  checks pass headless on the test bench, alone and with a host and a joiner. What we learned:
+  [notes/godot-physics-and-multiplayer-traps.md](notes/godot-physics-and-multiplayer-traps.md).
+- Still to do inside Track 1: terrain built on threads with levels of detail, large-world precision, the Jolt
+  physics engine, profiling, and the exported builds (GDScript and C#).
+
 ## Where it runs
 
 Editing and building can happen anywhere. The practice game's test runs go on the test bench, like every game
