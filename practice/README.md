@@ -67,4 +67,10 @@ runs every check headless and prints one line per check:
 - `mods/savenote`: a [Godot Mod Loader](https://github.com/GodotModding/godot-mod-loader) mod with a hook on
   `Main.save_game`. It only works in a build with Mod Loader built in and text scripts; see the notes.
 
-What we found: [../notes/modding-an-exported-godot-game.md](../notes/modding-an-exported-godot-game.md).
+- `mods/revamp`: RevaMP's own loader (milestone L2b). It rebuilds the game's scripts from their binary tokens on
+  this machine, adds the hooks its mods ask for (before, instead, after) and has the game load them.
+  `mods/revamp/mods/hookdemo` hooks five methods. `python3 practice/tools/l2bcheck.py` exports the game and checks
+  it: every script rebuilt, each hook kind, and two hooked players.
+
+What we found: [../notes/modding-an-exported-godot-game.md](../notes/modding-an-exported-godot-game.md) and
+[../notes/hooks-on-a-token-build.md](../notes/hooks-on-a-token-build.md).

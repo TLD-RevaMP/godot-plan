@@ -69,8 +69,8 @@ So RevaMP brings its own way in, for either language:
   mods, and changes the game's methods by swapping node scripts. For hooks inside methods and on static code, the
   loader rebuilds the game's scripts **on the player's own machine** from the game's own files, with our hooks added,
   and loads those instead. We never ship the game's code: only the instructions for where a hook goes. This is the
-  Godot version of what Harmony does for us today, and nobody offers it yet. It is the most valuable thing to
-  prove before the release (milestone L2b in [08-learning-godot.md](08-learning-godot.md)).
+  Godot version of what Harmony does for us today, and nobody offers it yet. **Proven on the practice game
+  (L2b, 2026-12-13):** see [notes/hooks-on-a-token-build.md](notes/hooks-on-a-token-build.md).
 - **C# game:** our own injector that starts .NET code, then Harmony (milestone L3).
 - **If the game ever gets official mod support or ships a loader,** we work with it instead of around it.
 

@@ -12,7 +12,7 @@ We don't yet know which Godot version The Long Drive uses, or whether its code i
 ## How a finished Godot game ships its code
 
 - **GDScript in Godot 4.3 and later** [fact]: the scripts go into the game's `.pck` file as "binary tokens" by
-  default. This is a tokenised form of the source, not compiled machine code. Names survive; comments don't.
+  default (in our Godot 4.8 export, compressed with zstd). This is a tokenised form of the source, not compiled machine code. Names survive; comments don't.
   Godot 4.0 to 4.2 shipped plain text.
 - **GDScript in Godot 3** [fact]: `.gdc` files (tokenised), or `.gde` if encrypted.
 - **C# in Godot 4** [fact]: the game's code is a normal .NET assembly in a `data_<game>_<platform>` folder next to

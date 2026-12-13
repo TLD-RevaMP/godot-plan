@@ -78,6 +78,10 @@ The order of the rest can change once we know the language.
   changes the car's physics method, with no game file changed (`practice/tools/l2check.py`). Godot Mod Loader can't
   set itself up on a release build, and its hooks need text scripts or its export plugin. Details:
   [notes/modding-an-exported-godot-game.md](notes/modding-an-exported-godot-game.md).
+- **L2b: done (2026-12-13).** RevaMP's own loader rebuilds the game's scripts from their (compressed) binary
+  tokens on the player's machine, adds hooks, and has the game load them: before, instead and after hooks, on a
+  physics method and a static method, alone and with two players, all checks passing (`practice/tools/l2bcheck.py`).
+  Details: [notes/hooks-on-a-token-build.md](notes/hooks-on-a-token-build.md).
 - Still to do inside Track 1: terrain built on threads with levels of detail, large-world precision, the Jolt
   physics engine, profiling, and the exported builds (GDScript and C#).
 

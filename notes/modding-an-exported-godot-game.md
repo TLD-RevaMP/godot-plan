@@ -7,8 +7,8 @@ game's help.
 ## What a release build ships
 
 - `practice.x86_64` (the export template) and `practice.pck` (everything else), with the pack not embedded.
-- Scripts are **binary tokens** (`.gdc`): Godot's default "Binary tokens" export mode. There is no source text
-  in the pack. Scenes are converted to binary `.scn`. Each original path gets a `.remap` file pointing to the
+- Scripts are **binary tokens** (`.gdc`), compressed with zstd: Godot 4.8's default export mode. There is no
+  source text in the pack. Scenes are converted to binary `.scn`. Each original path gets a `.remap` file pointing to the
   converted one.
 - The pack is not encrypted unless the developer builds their own templates with a key.
 
@@ -76,5 +76,5 @@ Hooks need either text scripts or Mod Loader's export plugin, which builds the h
 - We don't expect the developer to ship Godot Mod Loader (decided 2026-12-13). If a game does ship it with the
   default export settings, its hooks won't work; only text scripts or its export plugin make them work.
 - So for hooks we need our own loader: one that rebuilds the game's scripts on the player's machine from the
-  game's own tokens, with our hooks added (milestone L2b).
+  game's own tokens, with our hooks added. Built and working: [hooks-on-a-token-build.md](hooks-on-a-token-build.md).
 - Everything here applies to GDScript. A C# game is milestone L3.
