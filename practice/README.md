@@ -91,9 +91,14 @@ runs every check headless and prints one line per check:
   --physics jolt --wheels own` runs every check on a copy built with Jolt and those wheels;
   `python3 practice/tools/handling.py` measures the car in all four combinations (`-- --test=handling`).
 
+- `scripts/terrain.gd`: the ground, built on worker threads with levels of detail. `python3
+  practice/tools/terraincheck.py` flies a probe along the road and jumps it 5 km (`-- --test=terrain`); `-- --single
+  --test=terrainshot --results=PATH` (with a display) takes three pictures of the ground.
+
 What we found: [../notes/modding-an-exported-godot-game.md](../notes/modding-an-exported-godot-game.md) and
 [../notes/hooks-on-a-token-build.md](../notes/hooks-on-a-token-build.md) and
 [../notes/mod-multiplayer-on-godot.md](../notes/mod-multiplayer-on-godot.md) and
 [../notes/bug-reports-and-catalog-on-godot.md](../notes/bug-reports-and-catalog-on-godot.md) and
 [../notes/test-bridge-on-godot.md](../notes/test-bridge-on-godot.md) and
-[../notes/physics-engines-and-own-wheels.md](../notes/physics-engines-and-own-wheels.md).
+[../notes/physics-engines-and-own-wheels.md](../notes/physics-engines-and-own-wheels.md) and
+[../notes/terrain-on-threads.md](../notes/terrain-on-threads.md).

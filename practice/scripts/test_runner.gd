@@ -40,6 +40,12 @@ func _run() -> void:
 		"handling":
 			results["role"] = "single"
 			await _handling()
+		"terrain":
+			results["role"] = "single"
+			await _terrain()
+		"terrainshot":
+			results["role"] = "shot"
+			await _terrain_shot()
 		"mp":
 			if multiplayer.is_server():
 				results["role"] = "host"
@@ -338,6 +344,129 @@ func _handling() -> void:
 	car.braking = false
 
 
+# --- terrain: building the ground while something moves fast ------------------------------------------------------
+
+var _probe_node: Node3D
+var _frames: Array[int] = []        # main-loop frame times, usec
+var _terrain_frames: Array[int] = []
+var _last_frame_usec := 0
+
+
+func _process(_delta: float) -> void:
+	if _probe_node == null:
+		return
+	var now := Time.get_ticks_usec()
+	if _last_frame_usec > 0:
+		_frames.append(now - _last_frame_usec)
+		_terrain_frames.append(main.terrain.frame_usec)
+	_last_frame_usec = now
+
+
+## A probe (a terrain centre, like a player) flies along the road at 50 m/s for 25 s, then jumps 5 km. At 60 frames a
+## second (Engine.max_fps), like a game that draws at 60. Writes info["terrain"]; tools/terraincheck.py compares runs.
+func _terrain() -> void:
+	Engine.max_fps = 60
+	var t := main.terrain
+	var me := await _local_player()
+	check("the player spawns", me != null)
+	await seconds(2.0)
+	var r := {"view_m": t.view_chunks() * Terrain.CHUNK + Terrain.CHUNK / 2}
+	results["info"]["terrain"] = r
+	_probe_node = Node3D.new()
+	_probe_node.name = "TerrainProbe"
+	_probe_node.position = Vector3(2.0, t.road_height(20.0) + 1.0, 20.0)
+	_probe_node.add_to_group("terrain_centre")
+	main.add_child(_probe_node)
+	t.ensure_around(_probe_node.position)
+	await seconds(1.0)
+	_frames.clear()
+	_terrain_frames.clear()
+	var built0 := t.built
+	var no_ground := 0
+	var no_mesh := 0
+	var speed := 50.0
+	var steps := int(25.0 * Engine.physics_ticks_per_second)
+	var t0 := Time.get_ticks_msec()
+	for i in steps:
+		await get_tree().physics_frame
+		var z := _probe_node.position.z + speed / Engine.physics_ticks_per_second
+		_probe_node.position = Vector3(2.0, t.road_height(z) + 1.0, z)
+		# What a car there would need: ground under it, and the ground drawn ahead as far as the view reaches.
+		if not t.has_ground(_probe_node.position):
+			no_ground += 1
+		if not t.has_mesh(_probe_node.position + Vector3(0, 0, (t.view_chunks() - 1) * Terrain.CHUNK)):
+			no_mesh += 1
+	r["fly_s"] = snappedf((Time.get_ticks_msec() - t0) / 1000.0, 0.01)
+	r["fly_frames"] = _frames.size()
+	r["fly_chunks_built"] = t.built - built0
+	r["fly_no_ground_steps"] = no_ground
+	r["fly_view_ahead_missing_steps"] = no_mesh
+	r.merge(_frame_stats("fly", _frames, _terrain_frames))
+	check("flying at 50 m/s, there is always ground under the probe", no_ground == 0, "%d of %d physics steps without" % [no_ground, steps])
+	check("flying, the ground ahead is drawn as far as the view reaches", no_mesh == 0, "%d steps without" % no_mesh)
+	check("flying, the terrain never takes more than 8 ms of a frame", r["fly_terrain_max_ms"] < 8.0,
+		"%.2f ms at most, %.3f ms on average" % [r["fly_terrain_max_ms"], r["fly_terrain_mean_ms"]])
+	check("flying, no frame takes over 25 ms", r["fly_frames_over_25ms"] == 0, "%d frames, the longest %.1f ms" % [
+		r["fly_frames_over_25ms"], r["fly_frame_max_ms"]])
+
+	# A jump of 5 km, as a teleport or a load does it (ensure_around builds the ground there at once).
+	_frames.clear()
+	_terrain_frames.clear()
+	var far := Vector3(2.0, 0.0, _probe_node.position.z + 5000.0)
+	far.y = t.road_height(far.z) + 1.0
+	var j0 := Time.get_ticks_usec()
+	_probe_node.position = far
+	t.ensure_around(far)
+	r["jump_ensure_ms"] = snappedf((Time.get_ticks_usec() - j0) / 1000.0, 0.01)
+	var s0 := Time.get_ticks_msec()
+	var full := await wait_until(func() -> bool: return _view_full(far), 20.0)
+	r["jump_view_full_s"] = snappedf((Time.get_ticks_msec() - s0) / 1000.0, 0.01) if full else -1.0
+	r.merge(_frame_stats("jump", _frames, _terrain_frames))
+	check("after a 5 km jump, there is ground under the probe at once", t.has_ground(far))
+	check("after a 5 km jump, the whole view is built within 5 s", full and r["jump_view_full_s"] < 5.0, "%.2f s" % r["jump_view_full_s"])
+	check("a 5 km jump builds the ground under the probe in under 80 ms", r["jump_ensure_ms"] < 80.0, "%.1f ms" % r["jump_ensure_ms"])
+	# The levels of detail never leave a point without a chunk, and the chunks next to the probe are the finest.
+	var k := t.chunk_of(far)
+	check("next to the probe the ground has collision and the finest mesh", t.chunks.has(k) and t.chunks[k]["level"] == 0
+		and t.chunks[k]["collide"] and t.has_ground(far + Vector3(Terrain.CHUNK, 0, Terrain.CHUNK)))
+	_probe_node.queue_free()
+	_probe_node = null
+
+
+func _view_full(p: Vector3) -> bool:
+	var t := main.terrain
+	var n := t.view_chunks()
+	for dz in range(-n, n + 1):
+		for dx in range(-n, n + 1):
+			if not t.has_mesh(p + Vector3(dx, 0, dz) * Terrain.CHUNK):
+				return false
+	return true
+
+
+func _frame_stats(prefix: String, frames: Array[int], terrain: Array[int]) -> Dictionary:
+	var d := {}
+	if frames.is_empty():
+		return d
+	var f := frames.duplicate()
+	f.sort()
+	var tt := terrain.duplicate()
+	tt.sort()
+	var sum := 0
+	for x in terrain:
+		sum += x
+	var over := 0
+	for x in frames:
+		if x > 25000:
+			over += 1
+	d[prefix + "_frame_max_ms"] = snappedf(f[-1] / 1000.0, 0.01)
+	d[prefix + "_frame_p99_ms"] = snappedf(f[int(f.size() * 0.99)] / 1000.0, 0.01)
+	d[prefix + "_frames_over_25ms"] = over
+	d[prefix + "_terrain_max_ms"] = snappedf(tt[-1] / 1000.0, 0.01)
+	d[prefix + "_terrain_p99_ms"] = snappedf(tt[int(tt.size() * 0.99)] / 1000.0, 0.01)
+	d[prefix + "_terrain_mean_ms"] = snappedf(sum / 1000.0 / terrain.size(), 0.001)
+	return d
+
+
 ## Puts the car down at rest at x, z (on the road), facing +Z, brake on, and lets it settle.
 func _start_at(p: Vector3) -> void:
 	var car := main.car
@@ -554,6 +683,40 @@ func _wait_rest(body: RigidBody3D, timeout: float) -> void:
 		still = still + 1 if speed < 0.05 else 0
 		if still >= Engine.physics_ticks_per_second:
 			return
+
+
+## Pictures of the ground for people to look at (needs a real display): 3 km down the road, once the whole view is
+## built, at eye level along the road, from 120 m up, and the same from up in wireframe (the levels of detail show).
+func _terrain_shot() -> void:
+	RenderingServer.set_debug_generate_wireframes(true)   # only meshes made after this get wireframes
+	var me := await _local_player()
+	check("the player spawns", me != null)
+	if me == null:
+		return
+	var t := main.terrain
+	var at := Vector3(2.0, 0.0, 3000.0)
+	at.y = t.road_height(at.z) + 0.1
+	t.ensure_around(at)
+	me.teleport(at)
+	var full := await wait_until(func() -> bool: return _view_full(me.global_position), 30.0)
+	check("the whole view is built", full)
+	await seconds(1.0)
+	var base := Game.results_path.get_basename()
+	me.aim_at(Vector3(2.0, t.road_height(at.z + 300.0) + 1.0, at.z + 300.0))
+	await seconds(0.5)
+	check("eye-level picture", get_viewport().get_texture().get_image().save_png(base + "-eye.png") == OK)
+	var cam := Camera3D.new()
+	cam.far = 3000.0
+	main.add_child(cam)
+	cam.global_position = at + Vector3(80.0, 120.0, -80.0)
+	cam.look_at(at + Vector3(0, 0, 220.0))
+	cam.make_current()
+	await seconds(0.5)
+	check("picture from above", get_viewport().get_texture().get_image().save_png(base + "-high.png") == OK)
+	get_viewport().debug_draw = Viewport.DEBUG_DRAW_WIREFRAME
+	await seconds(0.5)
+	check("wireframe from above", get_viewport().get_texture().get_image().save_png(base + "-wire.png") == OK)
+	get_viewport().debug_draw = Viewport.DEBUG_DRAW_DISABLED
 
 
 ## A picture for people to look at: the player beside the car on the road, the items behind. Needs a real display.

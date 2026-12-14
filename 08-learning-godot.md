@@ -115,8 +115,12 @@ The order of the rest can change once we know the language.
   handling is the same on both engines; what the engine changes is contacts, settling and joints.
   `practice/tools/physicscheck.py`, `practice/tools/handling.py`. Details:
   [notes/physics-engines-and-own-wheels.md](notes/physics-engines-and-own-wheels.md).
-- Still to do inside Track 1: terrain built on threads with levels of detail, large-world precision, profiling,
-  and the exported builds (GDScript and C#).
+- **Terrain on threads with levels of detail: done (2026-12-14).** Chunks are computed on worker threads and only
+  turned into nodes on the main thread, within a budget; the mesh gets coarser with distance (1, 2, 4, 8 m), with
+  skirts against cracks. Flying at 50 m/s, the terrain's worst frame went from 36 ms to about 4 ms, with the
+  ground drawn three times as far (480 m). `practice/tools/terraincheck.py`; pictures with `--test=terrainshot`.
+  Details: [notes/terrain-on-threads.md](notes/terrain-on-threads.md).
+- Still to do inside Track 1: large-world precision, profiling, and the exported builds (GDScript and C#).
 
 ## Where it runs
 
