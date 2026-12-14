@@ -26,12 +26,14 @@ extends Node
 ##
 ## Bug reports and the catalog (milestone L5): Ctrl+Insert writes a bug report bundle (bugreport.gd; mods add files
 ## with `add_report_part`), and catalog.gd installs mods from a catalog, checked against approved.txt.
+## The test bridge (bridge.gd, milestone L6) lets test scripts drive the game: `-- --revamp-bridge=PORT`.
 
 const Detok := preload("detok.gd")
 const Hooker := preload("hooker.gd")
 const Mp := preload("mp.gd")
 const BugReport := preload("bugreport.gd")
 const Catalog := preload("catalog.gd")
+const Bridge := preload("bridge.gd")
 const ZIP_DIR := "user://revamp"
 const VERSION := "0.1.0"
 
@@ -43,6 +45,8 @@ var types := {}           # shared object types: name -> {"create": Callable, "a
 var mp: Node              # the multiplayer layer (mp.gd), from _ready on
 var bugs: Node            # the bug report bundle (bugreport.gd)
 var catalog: Node         # installing mods from the catalog (catalog.gd)
+var bridge: Node          # the test bridge (bridge.gd), listening only with --revamp-bridge=PORT
+var bridge_commands := {} # mods' own bridge commands: name -> Callable(args: String) -> Variant
 
 
 func _init() -> void:
@@ -116,6 +120,10 @@ func _ready() -> void:
 	catalog.name = "Catalog"
 	catalog.loader = self
 	add_child(catalog)
+	bridge = Bridge.new()
+	bridge.name = "Bridge"
+	bridge.loader = self
+	add_child(bridge)
 	get_tree().process_frame.connect(_verify, CONNECT_ONE_SHOT)
 	get_tree().process_frame.connect(_mods_ready, CONNECT_ONE_SHOT)
 
@@ -136,6 +144,11 @@ func register_type(type_name: String, create: Callable, apply: Callable) -> void
 ## The name is lower case, like "beacon.json" or "world/now.json".
 func add_report_part(file_name: String, make: Callable) -> void:
 	bugs.parts[file_name] = make
+
+
+## For mods: a command of their own on the test bridge. run(args: String) -> Variant may await.
+func add_bridge_command(command: String, run: Callable) -> void:
+	bridge_commands[command] = run
 
 
 ## Writes a bug report bundle now and returns its path.

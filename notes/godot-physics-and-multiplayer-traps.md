@@ -26,6 +26,16 @@ Godot 4.8 stable, GDScript, the default physics engine (Godot Physics). Checked 
 - **What we do:** `force_update_transform()` right after a move when physics must see it at once (before turning a
   shape back on, or before a raycast from the new place).
 
+### A moving rigid body can ignore a transform set from outside the physics step
+
+- **Seen (2026-12-14, found through the L6 bridge):** loading a save with the load key while the car rolled left the
+  car where it was; the game said "Loaded". The same load called from a script, or with the car standing, worked.
+- **Why, as far as we can tell:** `place()` set `global_transform` and zeroed the velocities from an input handler;
+  for a body in motion, the physics server's next step put back its own state.
+- **What we do:** `place()` also keeps the transform and sets it again in `_integrate_forces` (on
+  `PhysicsDirectBodyState3D`), once, on the next physics step, as Godot's documentation advises for changing a rigid
+  body's state. The same key load then brings the car back to within 0.01 m.
+
 ### Other physics facts
 
 - `VehicleBody3D` drives toward its **+Z** axis with a positive `engine_force` (measured: the car moved along +Z at a

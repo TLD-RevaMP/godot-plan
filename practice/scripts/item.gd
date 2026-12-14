@@ -8,6 +8,8 @@ enum Kind { CRATE, CANISTER, TYRE }
 var kind: int = Kind.CRATE
 var holder := 0                # peer id of whoever carries it; 0 = nobody (the host simulates it)
 var main: Main
+var _place_at := Transform3D()
+var _place_frame := -1         # the physics frame place() was called on; -1 = nothing to place
 
 
 func _ready() -> void:
@@ -91,6 +93,18 @@ func place(xf: Transform3D) -> void:
 	global_transform = xf
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
+	# A moving body's next physics step can overwrite a transform set from outside it (found through the L6 bridge:
+	# loading with the key while the car rolled left it where it was). Set it again inside the step, once.
+	_place_at = xf
+	_place_frame = Engine.get_physics_frames()
+
+
+func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+	if _place_frame >= 0 and Engine.get_physics_frames() - _place_frame <= 2:
+		state.transform = _place_at
+		state.linear_velocity = Vector3.ZERO
+		state.angular_velocity = Vector3.ZERO
+	_place_frame = -1
 
 
 ## Called on every machine when the host changes who holds it (see Main.set_holder).

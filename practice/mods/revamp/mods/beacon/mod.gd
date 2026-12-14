@@ -1,18 +1,24 @@
 extends RefCounted
 ## Beacon: a coloured light on a pole that every player sees (milestone L4's example of a shared mod object).
 ## B puts one down in front of you; N gives the nearest one the next colour (asking its owner if it isn't yours).
+## On the test bridge: `beacon put [colour]`, `beacon next`, `beacon list`.
 ## Started with `-- --revamp-test=l4` (or l4-mismatch) and `--revamp-results=PATH`, it runs the L4 test instead.
 
 const VERSION := "0.1.0"
 const COLOURS := ["#ff3020", "#2060ff", "#20ff60", "#ffd020"]
 
+var keys: Node
+var loader: Node
 
-func register(loader: Node) -> void:
+
+func register(the_loader: Node) -> void:
+	loader = the_loader
 	loader.register_type("beacon", _create, _apply)
+	loader.add_bridge_command("beacon", _bridge)
 
 
-func ready(loader: Node) -> void:
-	var keys: Node = preload("keys.gd").new()
+func ready(_loader: Node) -> void:
+	keys = preload("keys.gd").new()
 	keys.loader = loader
 	keys.mod = self
 	loader.add_child(keys)
@@ -22,6 +28,20 @@ func ready(loader: Node) -> void:
 			test.loader = loader
 			test.mismatch = arg == "--revamp-test=l4-mismatch"
 			loader.add_child(test)
+
+
+func _bridge(args: String) -> Variant:
+	var parts := args.split(" ", false)
+	match parts[0] if parts.size() > 0 else "":
+		"put":
+			return keys.put_down(parts[1] if parts.size() > 1 else "")
+		"next":
+			return keys.recolour_nearest()
+		"list":
+			return loader.mp.objects("beacon").map(func(b: Node3D) -> Dictionary: return {
+				"name": String(b.name), "owner": b.get("owner_id"), "colour": b.get("state").get("colour", ""),
+				"position": [b.global_position.x, b.global_position.y, b.global_position.z]})
+	return "usage: beacon put [colour] | next | list"
 
 
 func _create(_state: Dictionary) -> Node3D:

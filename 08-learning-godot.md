@@ -103,6 +103,12 @@ The order of the rest can change once we know the language.
   checked against an approved list, with nine kinds of bad download refused. Nothing in the game is hooked for
   either. `practice/tools/l5check.py`. Details:
   [notes/bug-reports-and-catalog-on-godot.md](notes/bug-reports-and-catalog-on-godot.md).
+- **L6: done (2026-12-14).** RevaMP's test bridge: `--revamp-bridge` opens a line-based command port on
+  127.0.0.1 (no threads: polled each frame, each command a coroutine that may wait for frames). A test script walks,
+  drives, saves and loads the release build with nothing but bridge commands, drives two players at once, and uses a
+  mod's own command (`practice/tools/l6check.py`, client `practice/tools/bridge.py`). Its first run found a real bug
+  in the practice game, now fixed: loading with the key while the car rolled left the car where it was. Details:
+  [notes/test-bridge-on-godot.md](notes/test-bridge-on-godot.md).
 - Still to do inside Track 1: terrain built on threads with levels of detail, large-world precision, the Jolt
   physics engine, profiling, and the exported builds (GDScript and C#).
 

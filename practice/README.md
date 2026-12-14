@@ -82,7 +82,12 @@ runs every check headless and prints one line per check:
   checks both with the test driver in `mods/l5test` and a local catalog server (`--no-online` skips the check
   against RevaMP's real catalog on GitHub).
 
+- `mods/revamp/bridge.gd` (milestone L6): the test bridge. Start the game with `-- --revamp-bridge=0
+  --revamp-bridge-file=port.txt`, then `python3 practice/tools/bridge.py $(cat port.txt) help`.
+  `python3 practice/tools/l6check.py` drives the game alone and with two players through it.
+
 What we found: [../notes/modding-an-exported-godot-game.md](../notes/modding-an-exported-godot-game.md) and
 [../notes/hooks-on-a-token-build.md](../notes/hooks-on-a-token-build.md) and
 [../notes/mod-multiplayer-on-godot.md](../notes/mod-multiplayer-on-godot.md) and
-[../notes/bug-reports-and-catalog-on-godot.md](../notes/bug-reports-and-catalog-on-godot.md).
+[../notes/bug-reports-and-catalog-on-godot.md](../notes/bug-reports-and-catalog-on-godot.md) and
+[../notes/test-bridge-on-godot.md](../notes/test-bridge-on-godot.md).
