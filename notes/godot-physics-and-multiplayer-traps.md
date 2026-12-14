@@ -42,7 +42,9 @@ Godot 4.8 stable, GDScript, the default physics engine (Godot Physics). Checked 
   ratio of 1.00). Godot's usual "forward" is −Z, so a driver's seat is turned 180°.
 - `HeightMapShape3D` heights are absolute: rays hit it at exactly the heights we put in (0.00 m off).
 - A project that doesn't set `physics/3d/physics_engine` runs Godot Physics ("DEFAULT"). New projects made in the
-  editor may pick Jolt. We should run the checks with Jolt too, because the game may use it.
+  editor from Godot 4.6 on use Jolt. Every check passes on both; see
+  [physics-engines-and-own-wheels.md](physics-engines-and-own-wheels.md), which also has the traps of a car with
+  wheels of its own (velocity read at rest, impulses in turn, sleeping).
 
 ## Multiplayer
 

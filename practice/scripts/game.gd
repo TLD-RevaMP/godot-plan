@@ -7,7 +7,7 @@ extends Node
 ##   --join[=address]      join a game (default 127.0.0.1)
 ##   --port=N              network port (default 27150)
 ##   --seed=N              world seed (default 1017)
-##   --test=single|mp      run the scripted L1 checks (see test_runner.gd)
+##   --test=single|mp      run the scripted L1 checks (see test_runner.gd); --test=handling: the car's numbers
 ##   --results=PATH        where the checks write their JSON
 ##   --save=PATH           the save file (default user://save.json)
 ## Without any of these the game opens a small menu.

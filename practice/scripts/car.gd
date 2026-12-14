@@ -7,6 +7,10 @@ const ENGINE_FORCE := 4000.0   # newtons at full throttle
 const BRAKE_FORCE := 40.0
 const MAX_STEER := 0.5         # radians
 const DRAG := 3.5              # air drag: force = DRAG * speed^2
+## Which wheels: "vehicle" = Godot's VehicleWheel3D; "own" = the game's own Wheel (scripts/wheel.gd), in the style of
+## Unity's WheelCollider. Project setting practice/car/wheels, so a check can build the game either way.
+const WHEEL_SETTING := "practice/car/wheels"
+const BRAKE_TORQUE := 20.0     # own wheels: N m of brake torque per unit of `brake`, on every wheel
 
 var holder := 0                # peer id of the driver; 0 = nobody (the host simulates it)
 var throttle := 0.0            # -1..1, used when use_test_input is on
@@ -16,6 +20,7 @@ var use_test_input := false
 var main: Main
 var _place_at := Transform3D()
 var _place_frame := -1         # the physics frame place() was called on; -1 = nothing to place
+var own_wheels: Array[Wheel] = []
 
 
 func _ready() -> void:
@@ -39,7 +44,19 @@ func _ready() -> void:
 
 	var tyre := StandardMaterial3D.new()
 	tyre.albedo_color = Color(0.05, 0.05, 0.05)
-	for spec: Array in [[0.85, 1.3, true], [-0.85, 1.3, true], [0.85, -1.3, false], [-0.85, -1.3, false]]:
+	var specs := [[0.85, 1.3, true], [-0.85, 1.3, true], [0.85, -1.3, false], [-0.85, -1.3, false]]
+	if str(ProjectSettings.get_setting(WHEEL_SETTING, "vehicle")) == "own":
+		for spec: Array in specs:
+			var ow := Wheel.new()
+			ow.name = ("Front" if spec[2] else "Rear") + ("Left" if spec[0] > 0 else "Right")
+			ow.position = Vector3(spec[0], 0.3, spec[1])
+			ow.set_meta("steers", spec[2])
+			own_wheels.append(ow)
+			add_child(ow)
+		specs = []
+		# The wheels run in _integrate_forces, which a sleeping body doesn't get: pressing the throttle wouldn't wake it.
+		can_sleep = false
+	for spec: Array in specs:
 		var w := VehicleWheel3D.new()
 		w.position = Vector3(spec[0], 0.3, spec[1])
 		w.use_as_steering = spec[2]
@@ -112,8 +129,25 @@ func _physics_process(delta: float) -> void:
 	engine_force = t * ENGINE_FORCE
 	brake = BRAKE_FORCE if b else 0.0
 	steering = move_toward(steering, s * MAX_STEER, delta * 2.0)
+	for w in own_wheels:
+		var steers: bool = w.get_meta("steers")
+		# VehicleBody3D gives each traction wheel the whole engine force; the same here, as torque.
+		w.motor_torque = 0.0 if steers else engine_force * w.radius
+		w.brake_torque = brake * BRAKE_TORQUE
+		w.steer_angle = steering if steers else 0.0
 	var v := linear_velocity
 	apply_central_force(-v * v.length() * DRAG)
+
+
+## The engine's push at the wheels, in newtons: VehicleBody3D gives each traction wheel the whole engine force; own
+## wheels push with their motor torque over their radius. For tests and mods that tune the engine.
+func drive_force() -> float:
+	if own_wheels.is_empty():
+		return engine_force * get_children().filter(func(w: Node) -> bool: return w is VehicleWheel3D and w.use_as_traction).size()
+	var f := 0.0
+	for w in own_wheels:
+		f += w.motor_torque / w.radius
+	return f
 
 
 ## Where the driver sits: facing the car's front (+Z), so the player's -Z (its forward) turns to the car's +Z.
@@ -145,7 +179,17 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		state.transform = _place_at
 		state.linear_velocity = Vector3.ZERO
 		state.angular_velocity = Vector3.ZERO
+		for w in own_wheels:
+			w.spin = 0.0
+			w._last_step = -10
 	_place_frame = -1
+	if not freeze and not own_wheels.is_empty():
+		var share := mass / own_wheels.size()
+		var pushes: Array = []
+		for w in own_wheels:
+			pushes.append_array(w.simulate(state, self, share))
+		for push: Array in pushes:
+			state.apply_impulse(push[0], push[1])
 
 
 ## Called on every machine when the host changes who drives (see Main.set_holder).

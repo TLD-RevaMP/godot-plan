@@ -12,6 +12,9 @@ var answers := {}              # host: action -> the joiner's answer
 var quit_asked := false        # joiner: the host said we are done
 var phase := "start"
 var car_trace: Array[String] = []
+var car_speed := 0.0            # m/s, measured from how far the car moved in the last physics frame
+var drive_force_max := 0.0      # N, the most the engine pushed at the wheels while driving (see Car.drive_force)
+var _car_last := Vector3.INF
 
 
 func _ready() -> void:
@@ -34,6 +37,9 @@ func _run() -> void:
 		"shot":
 			results["role"] = "shot"
 			await _shot()
+		"handling":
+			results["role"] = "single"
+			await _handling()
 		"mp":
 			if multiplayer.is_server():
 				results["role"] = "host"
@@ -119,15 +125,16 @@ func drive(me: Player, secs: float, with_checks: bool) -> float:
 	var moved := car.global_position - start
 	if with_checks:
 		results["info"]["drive_metres"] = moved.length()
-		results["info"]["drive_speed"] = car.linear_velocity.length()
+		results["info"]["drive_speed"] = car_speed
+		results["info"]["drive_force_max"] = drive_force_max
 		check("car drives forward", moved.length() > 30.0 and moved.normalized().dot(fwd) > 0.8,
-			"%.1f m in %.0f s, along its front %.2f, speed %.1f m/s" % [moved.length(), secs, moved.normalized().dot(fwd), car.linear_velocity.length()])
+			"%.1f m in %.0f s, along its front %.2f, speed %.1f m/s" % [moved.length(), secs, moved.normalized().dot(fwd), car_speed])
 		check("car stays upright and on the road", car.global_basis.y.y > 0.9 and absf(car.global_position.x) < 6.0,
 			"up %.2f, x %.2f" % [car.global_basis.y.y, car.global_position.x])
 		# Slow down, then turn.
 		car.throttle = 0.0
 		car.braking = true
-		await wait_until(func() -> bool: return car.linear_velocity.length() < 8.0, 10.0)
+		await wait_until(func() -> bool: return car_speed < 8.0, 10.0)
 		car.braking = false
 		car.throttle = 0.4
 		car.steer_input = 1.0
@@ -138,9 +145,9 @@ func drive(me: Player, secs: float, with_checks: bool) -> float:
 		car.steer_input = 0.0
 	car.throttle = 0.0
 	car.braking = true
-	var stopped := await wait_until(func() -> bool: return car.linear_velocity.length() < 0.2, 15.0)
+	var stopped := await wait_until(func() -> bool: return car_speed < 0.2, 15.0)
 	if with_checks:
-		check("car brakes to a stop", stopped, "%.2f m/s" % car.linear_velocity.length())
+		check("car brakes to a stop", stopped, "%.2f m/s" % car_speed)
 	car.use_test_input = false
 	car.braking = false
 	phase = "exit"
@@ -158,10 +165,19 @@ func carry(me: Player, item: Item, with_checks: bool) -> Vector3:
 	stand.y = main.terrain.height_at(stand.x, stand.z) + 0.1
 	me.teleport(stand)
 	await seconds(0.5)
-	me.aim_at(item.global_position)
+	# Look at the item's top, not its centre: lying on the shoulder, its centre is barely above the slope between,
+	# and the player's capsule rests on a slope at one of two heights 5 cm apart (on its side or not), which was
+	# enough to put the ground in the way (found running the checks with the own wheels; the wheels had no part in it).
+	me.aim_at(item.global_position + Vector3.UP * 0.12)
 	var seen := me.looked_at_item() == item
 	if with_checks:
-		check("player sees the item it looks at", seen)
+		var cam := me.camera.global_position
+		var q := PhysicsRayQueryParameters3D.create(cam, cam - me.camera.global_basis.z * 5.0)
+		q.exclude = [me.get_rid()]
+		var hit := main.get_world_3d().direct_space_state.intersect_ray(q)
+		check("player sees the item it looks at", seen, "" if seen else "item at %s, player at %s (%.2f m above the terrain), the ray hits %s" % [
+			_v(item.global_position), _v(me.global_position), _height_under(me),
+			"nothing" if hit.is_empty() else "%s at %s" % [(hit["collider"] as Node).get_path(), _v(hit["position"])]])
 	me.grab_or_drop()
 	var holding := await wait_until(func() -> bool: return me.held == item, 5.0)
 	if with_checks:
@@ -230,6 +246,110 @@ func _single() -> void:
 	check("the player is back where it was saved", me.global_position.distance_to(me_at) < 0.3, _v(me.global_position - me_at))
 	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
 	check("the save holds all items", typeof(data) == TYPE_DICTIONARY and (data["items"] as Dictionary).size() == main.ITEM_COUNT)
+
+
+# --- handling: the same numbers for any wheels and physics engine ----------------------------------------------
+
+## Drives the car through fixed manoeuvres with test input and writes the numbers to info["handling"]. Not part of
+## the L1 checks; tools/handling.py runs it for each kind of wheel and each physics engine.
+func _handling() -> void:
+	var car := main.car
+	var h := {"wheels": str(ProjectSettings.get_setting(Car.WHEEL_SETTING, "vehicle"))}
+	results["info"]["handling"] = h
+	var t0 := Engine.get_physics_frames()
+	await _wait_rest(car, 10.0)
+	h["settle_s"] = snappedf((Engine.get_physics_frames() - t0) / 60.0, 0.01)
+	h["ride_height"] = snappedf(_height_under(car), 0.001)
+	# A car pushed by its wheels' impulses reads a velocity of about g/60 while standing still (the push against the
+	# next step's gravity is already in it); its real speed is measured from how far it moves (car_speed).
+	h["standing_velocity_reads"] = snappedf(car.linear_velocity.length(), 0.001)
+	check("the car settles on the road", car.global_basis.y.y > 0.98 and h["ride_height"] > 0.0 and h["ride_height"] < 1.2,
+		"%.2f s, origin %.3f m above the road" % [h["settle_s"], h["ride_height"]])
+	car.use_test_input = true
+
+	# Full throttle for 4 s from standing, then the brake.
+	await _start_at(Vector3(2.0, 0.0, 20.0))
+	var at := car.global_position
+	var to20 := -1.0
+	car.throttle = 1.0
+	for i in 240:
+		await get_tree().physics_frame
+		if to20 < 0.0 and car_speed >= 20.0:
+			to20 = (i + 1) / 60.0
+	h["accel_4s_m"] = snappedf(car.global_position.distance_to(at), 0.1)
+	h["accel_4s_speed"] = snappedf(car_speed, 0.01)
+	h["to_20_ms_s"] = snappedf(to20, 0.01)
+	check("full throttle 4 s", h["accel_4s_m"] > 20.0, "%.1f m, %.1f m/s" % [h["accel_4s_m"], h["accel_4s_speed"]])
+	var v0 := car_speed
+	at = car.global_position
+	car.throttle = 0.0
+	car.braking = true
+	var t1 := Engine.get_physics_frames()
+	var stopped := await wait_until(func() -> bool: return car_speed < 0.2, 20.0)
+	h["brake_from"] = snappedf(v0, 0.01)
+	h["brake_m"] = snappedf(car.global_position.distance_to(at), 0.1)
+	h["brake_s"] = snappedf((Engine.get_physics_frames() - t1) / 60.0, 0.01)
+	check("brakes to a stop", stopped, "from %.1f m/s in %.1f m, %.2f s" % [v0, h["brake_m"], h["brake_s"]])
+	car.braking = false
+
+	# A turn: up to 10 m/s, then full left lock at 0.4 throttle for 3 s.
+	await _start_at(Vector3(2.0, 0.0, 20.0))
+	car.throttle = 1.0
+	await wait_until(func() -> bool: return car_speed >= 10.0, 10.0)
+	car.throttle = 0.4
+	car.steer_input = 1.0
+	var yaw0 := car.global_rotation.y
+	var turned := 0.0
+	var last := yaw0
+	var lean := 0.0
+	for i in 180:
+		await get_tree().physics_frame
+		turned += angle_difference(last, car.global_rotation.y)
+		last = car.global_rotation.y
+		lean = maxf(lean, rad_to_deg(acos(clampf(car.global_basis.y.dot(Vector3.UP), -1.0, 1.0))))
+	h["turn_3s_deg"] = snappedf(absf(rad_to_deg(turned)), 0.1)
+	h["turn_end_speed"] = snappedf(car_speed, 0.01)
+	h["turn_max_lean_deg"] = snappedf(lean, 0.1)
+	check("turns left", rad_to_deg(turned) > 25.0, "%.0f degrees in 3 s, %.1f m/s at the end" % [h["turn_3s_deg"], h["turn_end_speed"]])
+	car.steer_input = 0.0
+	car.throttle = 0.0
+	car.braking = true
+	await wait_until(func() -> bool: return car_speed < 0.2, 15.0)
+
+	# Parked on the steepest bit of road in the first 400 m, brake on: how far it creeps in 10 s.
+	var best_z := 20.0
+	var best := 0.0
+	for z in range(20, 400):
+		var grade := absf(main.terrain.road_height(z + 1.0) - main.terrain.road_height(z - 1.0)) / 2.0
+		if grade > best:
+			best = grade
+			best_z = z
+	await _start_at(Vector3(2.0, 0.0, best_z))
+	car.braking = true
+	await seconds(2.0)
+	at = car.global_position
+	await seconds(10.0)
+	h["park_grade"] = snappedf(best, 0.001)
+	h["park_creep_10s_m"] = snappedf(car.global_position.distance_to(at), 0.001)
+	# A number, not a check: Godot's VehicleBody3D creeps here (its brake doesn't hold a car still), and that is
+	# what we want to see, not a failure of the test.
+	print("[handling] parked on a %.0f%% grade, brake on: %.3f m in 10 s" % [best * 100.0, h["park_creep_10s_m"]])
+	car.use_test_input = false
+	car.braking = false
+
+
+## Puts the car down at rest at x, z (on the road), facing +Z, brake on, and lets it settle.
+func _start_at(p: Vector3) -> void:
+	var car := main.car
+	var where := Vector3(p.x, main.terrain.height_at(p.x, p.z) + 0.9, p.z)
+	main.terrain.ensure_around(where)
+	car.throttle = 0.0
+	car.steer_input = 0.0
+	car.braking = true
+	car.place(Transform3D(Basis(), where))
+	await seconds(1.5)
+	await _wait_rest(car, 5.0)
+	car.braking = false
 
 
 # --- two players: the host leads ----------------------------------------------------------------------------------
@@ -408,6 +528,12 @@ func _probe(p: Vector3) -> String:
 
 
 func _physics_process(_delta: float) -> void:
+	if main and main.car:
+		var at := main.car.global_position
+		car_speed = 0.0 if _car_last == Vector3.INF else at.distance_to(_car_last) * Engine.physics_ticks_per_second
+		_car_last = at
+		if phase == "drive":
+			drive_force_max = maxf(drive_force_max, main.car.drive_force())
 	if Engine.get_physics_frames() % 15 == 0 and main and main.car:
 		var c := main.car
 		var line := "%s %s v%.1f h%.1f fr%s hold%d" % [phase, _v(c.global_position), c.linear_velocity.length(),
@@ -416,14 +542,18 @@ func _physics_process(_delta: float) -> void:
 			car_trace.append(line)
 
 
-## Waits until a body has been still for a whole second (or the time runs out).
+## Waits until a body has been still (under 5 cm/s, measured from how far it moves) for a whole second, or the time
+## runs out.
 func _wait_rest(body: RigidBody3D, timeout: float) -> void:
 	var still := 0
+	var last := body.global_position
 	for i in int(timeout * Engine.physics_ticks_per_second):
-		still = still + 1 if body.linear_velocity.length() < 0.05 else 0
+		await get_tree().physics_frame
+		var speed := body.global_position.distance_to(last) * Engine.physics_ticks_per_second
+		last = body.global_position
+		still = still + 1 if speed < 0.05 else 0
 		if still >= Engine.physics_ticks_per_second:
 			return
-		await get_tree().physics_frame
 
 
 ## A picture for people to look at: the player beside the car on the road, the items behind. Needs a real display.

@@ -35,6 +35,10 @@ func _xf_to_array(_none: Object, _args: Array, result: Variant) -> Variant:
 func _car_physics(car: Object, _args: Array, _result: Variant) -> void:
 	counts["turbo_frames"] += 1
 	car.set("engine_force", float(car.get("engine_force")) * 2.0)
+	# With the game's own wheels, _physics_process has already handed the engine force to them as torque, so doubling
+	# engine_force after it changes nothing: double the wheels' torque too.
+	for w: Object in car.get("own_wheels"):
+		w.set("motor_torque", float(w.get("motor_torque")) * 2.0)
 
 
 func _save_game(_main: Object, args: Array, ok: Variant) -> Variant:

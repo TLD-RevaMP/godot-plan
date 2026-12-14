@@ -109,8 +109,14 @@ The order of the rest can change once we know the language.
   mod's own command (`practice/tools/l6check.py`, client `practice/tools/bridge.py`). Its first run found a real bug
   in the practice game, now fixed: loading with the key while the car rolled left the car where it was. Details:
   [notes/test-bridge-on-godot.md](notes/test-bridge-on-godot.md).
-- Still to do inside Track 1: terrain built on threads with levels of detail, large-world precision, the Jolt
-  physics engine, profiling, and the exported builds (GDScript and C#).
+- **Physics engines and own wheels: done (2026-12-14).** Every check (L1 to L6) passes on Jolt as on Godot
+  Physics. The practice car can also run on wheels of the game's own in the style of Unity's WheelCollider (a game
+  porting its Unity handling would write those), and every check passes with them on both engines too. The car's
+  handling is the same on both engines; what the engine changes is contacts, settling and joints.
+  `practice/tools/physicscheck.py`, `practice/tools/handling.py`. Details:
+  [notes/physics-engines-and-own-wheels.md](notes/physics-engines-and-own-wheels.md).
+- Still to do inside Track 1: terrain built on threads with levels of detail, large-world precision, profiling,
+  and the exported builds (GDScript and C#).
 
 ## Where it runs
 

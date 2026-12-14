@@ -18,8 +18,9 @@ marked as guesses. Nothing here speaks for the developer.
   release build from outside; RevaMP's own loader hooks the game's methods in a default (token) build; in the
   [C# practice game](practice-cs/) our own shim and Harmony patch a C# release build, on Linux and on Windows
   under Proton; (L4) mods share their own objects over the game's own multiplayer, and players whose mods differ
-  are refused at join; (L5) RevaMP's bug report bundle and a catalog mod browser work on the practice game; and
-  (L6) our test scripts drive the game through RevaMP's test bridge.
+  are refused at join; (L5) RevaMP's bug report bundle and a catalog mod browser work on the practice game;
+  (L6) our test scripts drive the game through RevaMP's test bridge; and every check passes on both of Godot's
+  physics engines, also with car wheels of the game's own in the style of Unity's WheelCollider.
 - **RevaMP for the Unity beta carries on** until the Godot version is out. After that, full focus on Godot.
 
 ## Read in this order

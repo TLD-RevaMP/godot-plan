@@ -169,6 +169,7 @@ func _ping(_a: String) -> Dictionary:
 		"game": ProjectSettings.get_setting("application/config/name"),
 		"version": ProjectSettings.get_setting("application/config/version"),
 		"godot": Engine.get_version_info()["string"], "revamp": loader.VERSION,
+		"physics": str(ProjectSettings.get_setting("physics/3d/physics_engine")),
 		"frame": Engine.get_physics_frames(), "fps": Engine.get_frames_per_second(),
 		"scene": get_tree().current_scene.scene_file_path if get_tree().current_scene else ""}}
 

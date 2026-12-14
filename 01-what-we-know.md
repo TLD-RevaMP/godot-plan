@@ -95,6 +95,10 @@ These are our impressions, not the developer's words:
 - Volkan has seen a test with multiplayer in it, running much more smoothly than the Unity multiplayer. We have not
   found it again among the 15 latest videos on the developer's personal channel; the link will be added here.
 - Saves from the Unity version will very likely not carry over.
+- Volkan expects the developer to port the car handling from the Unity game, so that players don't find the cars
+  unfamiliar (2026-12-14). Next to that, the developer's own words list "calmer physics" among the reasons for
+  Godot [A]. Our practice game checks both ways a Godot car can be built
+  ([notes/physics-engines-and-own-wheels.md](notes/physics-engines-and-own-wheels.md)).
 
 ### Rumours we did not confirm
 

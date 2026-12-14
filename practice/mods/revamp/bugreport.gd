@@ -235,6 +235,7 @@ func _report_md(note: String) -> String:
 		"| --- | --- |",
 		"| Game | %s %s |" % [ProjectSettings.get_setting("application/config/name"), ProjectSettings.get_setting("application/config/version")],
 		"| Godot | %s |" % info["string"],
+		"| Physics | %s |" % ProjectSettings.get_setting("physics/3d/physics_engine"),
 		"| RevaMP | %s |" % loader.VERSION,
 		"| System | %s |" % OS.get_name(),
 		"| Role | %s |" % role,
@@ -296,6 +297,11 @@ func _body(body: PhysicsBody3D, distance: float) -> Dictionary:
 				"name": String(w.name), "traction": w.use_as_traction, "steering": w.use_as_steering,
 				"rpm": snappedf(w.get_rpm(), 0.1), "skid": snappedf(w.get_skidinfo(), 0.01), "contact": w.is_in_contact(),
 				"engine_force": w.engine_force, "brake": w.brake})})
+	# A game's own wheels (not VehicleWheel3D): any child that describes itself with wheel_info().
+	var own: Array = body.get_children().filter(func(w: Node) -> bool: return w.has_method("wheel_info")).map(
+		func(w: Node) -> Dictionary: return w.call("wheel_info"))
+	if not own.is_empty():
+		d["wheels"] = own
 	return d
 
 

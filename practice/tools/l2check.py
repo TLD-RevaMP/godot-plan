@@ -99,7 +99,12 @@ def main():
     metres = float(modded.get("info", {}).get("drive_metres", 0))
     check("the mod loads from outside the game", "[tinymod] loaded" in log)
     check("the mod swaps the car's script", "the car now has" in log)
-    check("the car drives clearly further", metres > base * 1.3, f"{metres:.1f} m against {base:.1f} m")
+    # The engine's push at the wheels, not the distance: a car whose tyres already slip at full throttle (the own
+    # wheels) only spins them more with twice the engine.
+    force = float(modded.get("info", {}).get("drive_force_max", 0))
+    base_force = float(vanilla.get("info", {}).get("drive_force_max", 0))
+    check("the engine pushes twice as hard at the wheels", base_force > 0 and 1.9 < force / base_force < 2.1,
+          f"{force:.0f} N against {base_force:.0f} N; drove {metres:.1f} m against {base:.1f} m")
     failed = [c["name"] for c in modded.get("checks", []) if not c["ok"]]
     check("everything else in the game still works", code == 0 and modded.get("ok") is True, ", ".join(failed))
 

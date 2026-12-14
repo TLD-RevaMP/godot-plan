@@ -86,8 +86,14 @@ runs every check headless and prints one line per check:
   --revamp-bridge-file=port.txt`, then `python3 practice/tools/bridge.py $(cat port.txt) help`.
   `python3 practice/tools/l6check.py` drives the game alone and with two players through it.
 
+- `scripts/wheel.gd`: car wheels of the game's own, in the style of Unity's WheelCollider, used when the project
+  setting `practice/car/wheels` is `"own"` (otherwise Godot's VehicleWheel3D). `python3 practice/tools/physicscheck.py
+  --physics jolt --wheels own` runs every check on a copy built with Jolt and those wheels;
+  `python3 practice/tools/handling.py` measures the car in all four combinations (`-- --test=handling`).
+
 What we found: [../notes/modding-an-exported-godot-game.md](../notes/modding-an-exported-godot-game.md) and
 [../notes/hooks-on-a-token-build.md](../notes/hooks-on-a-token-build.md) and
 [../notes/mod-multiplayer-on-godot.md](../notes/mod-multiplayer-on-godot.md) and
 [../notes/bug-reports-and-catalog-on-godot.md](../notes/bug-reports-and-catalog-on-godot.md) and
-[../notes/test-bridge-on-godot.md](../notes/test-bridge-on-godot.md).
+[../notes/test-bridge-on-godot.md](../notes/test-bridge-on-godot.md) and
+[../notes/physics-engines-and-own-wheels.md](../notes/physics-engines-and-own-wheels.md).

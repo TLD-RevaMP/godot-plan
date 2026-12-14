@@ -120,8 +120,9 @@ def main():
     log = read(os.path.join(out, "rebuilt.log"))
     res = read_json(f"{out}/rebuilt.json")
     rebuilt_line = next((l for l in log.splitlines() if l.startswith("[revamp] rebuilt")), "")
-    check("the loader rebuilds every game script from its tokens", "rebuilt 7 scripts" in rebuilt_line, rebuilt_line[9:80])
-    check("the game runs on the rebuilt scripts", "[revamp] active: 7 of 7" in log)
+    n = len([f for f in os.listdir(os.path.join(args.project, "scripts")) if f.endswith(".gd")])
+    check("the loader rebuilds every game script from its tokens", f"rebuilt {n} scripts" in rebuilt_line, rebuilt_line[9:80])
+    check("the game runs on the rebuilt scripts", f"[revamp] active: {n} of {n}" in log)
     check("the game's checks pass on the rebuilt scripts", code == 0 and res.get("ok") is True,
           ", ".join(c["name"] for c in res.get("checks", []) if not c["ok"]))
 
@@ -143,8 +144,11 @@ def main():
     check("before: Main.say gets its text changed", "[practice] [hooked] Playing alone" in log)
     check("instead: Main.spawn_point runs through the hook", counts.get("spawn_point", 0) >= 1, str(counts))
     check("after, on a static method: Main._xf_to_array", counts.get("xf_to_array", 0) >= 8)
-    check("after, on a physics method: the car goes further", counts.get("turbo_frames", 0) > 100 and metres > base * 1.3,
-          f"{metres:.1f} m against {base:.1f} m")
+    force = float(res.get("info", {}).get("drive_force_max", 0))
+    base_force = float(read_json(f"{out}/rebuilt.json").get("info", {}).get("drive_force_max", 0))
+    check("after, on a physics method: the engine pushes twice as hard", counts.get("turbo_frames", 0) > 100 and
+          base_force > 0 and 1.9 < force / base_force < 2.1,
+          f"{force:.0f} N against {base_force:.0f} N; drove {metres:.1f} m against {base:.1f} m")
     check("after: Main.save_game wrote the hooks' report", bool(counts))
     check("the game's checks pass with the hooks", code == 0 and res.get("ok") is True,
           ", ".join(c["name"] for c in res.get("checks", []) if not c["ok"]))
