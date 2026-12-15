@@ -4,6 +4,7 @@ extends SceneTree
 ## editor's Debugger > Profiler shows) and writes what it sends to a JSON file when the game ends.
 ##
 ##     godot --headless --script tools/profile_listen.gd -- --port=PORT --out=FILE [--max-functions=N] [--native]
+##                                                          [--visual]
 ##
 ## Only a debug build sends anything: the editor binary running a project, or a game exported with a debug
 ## template. A release build has no debugger and refuses `--remote-debug`.
@@ -14,7 +15,8 @@ extends SceneTree
 ## come with), or the game drops them. "profiler:servers" [true, [max functions per frame, native calls]] turns on the profiler;
 ## then each frame comes as "servers:profile_frame" (frame, frame/process/physics times, the servers' times, and
 ## the script functions most expensive in that frame), each function's name once as "servers:function_signature",
-## and the Performance monitors once a second as "performance:profile_frame".
+## and the Performance monitors once a second as "performance:profile_frame". With --visual also "profiler:visual":
+## the renderer's CPU and GPU time per stage of each drawn frame ("visual:profile_frame"; needs a real display).
 ##
 ## Phases: the game prints `@@phase NAME FRAME` (and `@@phase end FRAME`); frames from FRAME on count to that phase.
 
@@ -25,12 +27,14 @@ var port := 6007
 var out_path := ""
 var max_functions := 1000
 var native := false
+var visual := false
 var wait_s := 60.0
 var started := 0
 
 var sigs := {}             # id -> function name
 var marks: Array = []      # [frame, phase name], in order
-var phases := {}           # name -> {"frames": [[frame, frame_s, process_s, physics_s, script_s]], "funcs": {}, "servers": {}}
+var phases := {}           # name -> {"frames": [[frame, frame_s, process_s, physics_s, script_s]], "funcs": {},
+                           #          "servers": {}, "visual": {area: [cpu_ms, gpu_ms, frames]}}
 var monitors: Array = []   # [process frame at arrival, values]
 var monitor_names: Array = []
 var errors: Array = []
@@ -50,6 +54,7 @@ func _initialize() -> void:
 			"out": out_path = val
 			"max-functions": max_functions = val.to_int()
 			"native": native = true
+			"visual": visual = true
 			"wait": wait_s = val.to_float()
 	for c in ClassDB.class_get_enum_constants("Performance", "Monitor"):
 		if c != "MONITOR_MAX":
@@ -107,6 +112,8 @@ func _enable() -> void:
 	_send("set_skip_breakpoints", [true])
 	_send("set_ignore_error_breaks", [true])
 	_send("profiler:servers", [true, [max_functions, native]])
+	if visual:
+		_send("profiler:visual", [true])
 	print("profile_listen: profiler on (main thread %d)" % main_thread)
 
 
@@ -128,7 +135,7 @@ func _phase_of(frame: int) -> String:
 
 func _phase(name: String) -> Dictionary:
 	if not phases.has(name):
-		phases[name] = {"frames": [], "funcs": {}, "servers": {}}
+		phases[name] = {"frames": [], "funcs": {}, "servers": {}, "visual": {}}
 	return phases[name]
 
 
@@ -140,6 +147,15 @@ func _handle(message: String, data: Variant) -> void:
 			_frame(data)
 		"performance:profile_frame":
 			monitors.append([last_frame, data])
+		"visual:profile_frame":   # [render frame, 3 × areas, then per area: name, cpu ms, gpu ms]
+			var vis: Dictionary = _phase(_phase_of(last_frame))["visual"]
+			for j in int(data[1]) / 3:
+				var area := str(data[2 + j * 3])
+				var v: Array = vis.get(area, [0.0, 0.0, 0])
+				v[0] += float(data[3 + j * 3])
+				v[1] += float(data[4 + j * 3])
+				v[2] += 1
+				vis[area] = v
 		"output":
 			for s: String in data[0]:
 				for line in s.split("\n"):
@@ -194,7 +210,11 @@ func _write() -> void:
 			var f: Array = ph["funcs"][fname]
 			funcs.append({"name": fname, "calls": f[0], "self_s": f[1], "total_s": f[2], "frames": f[3]})
 		funcs.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x["self_s"] > y["self_s"])
-		out["phases"][name] = {"frames": ph["frames"], "functions": funcs, "servers": ph["servers"]}
+		var vis := []
+		for area: String in ph["visual"]:
+			var v: Array = ph["visual"][area]
+			vis.append({"area": area, "cpu_ms": v[0] / maxi(v[2], 1), "gpu_ms": v[1] / maxi(v[2], 1), "frames": v[2]})
+		out["phases"][name] = {"frames": ph["frames"], "functions": funcs, "servers": ph["servers"], "visual": vis}
 	for m: Array in monitors:
 		out["monitors"].append({"frame": m[0], "phase": _phase_of(m[0]), "values": m[1]})
 	var f := FileAccess.open(out_path, FileAccess.WRITE)

@@ -955,6 +955,8 @@ func _crowd() -> void:
 
 	await _crowd_measure("stand", 5.0, r)
 	r["stand_active_bodies"] = Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS)
+	r["stand_draw_calls"] = Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+	r["stand_objects_drawn"] = Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)
 
 	var car := main.car
 	me.teleport(car.global_position + car.global_basis.x * 2.5)
@@ -979,6 +981,7 @@ func _crowd() -> void:
 		"%d more frames than physics steps" % (Engine.get_process_frames() - Engine.get_physics_frames() - frames0))
 	r["drive_m"] = snappedf(start.distance_to(car.global_position), 0.1)
 	r["drive_active_bodies_max"] = active_max
+	r["drive_draw_calls_end"] = Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 	check("the car drives through the crowd", r["drive_m"] > 100.0, "%.0f m in 20 s" % r["drive_m"])
 	car.throttle = 0.0
 	car.braking = true

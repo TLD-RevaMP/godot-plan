@@ -70,6 +70,9 @@ def main():
     p.add_argument("--runs", type=int, default=1, help="runs per mode")
     p.add_argument("--top", type=int, default=15)
     p.add_argument("--native", action="store_true", help="the profiler also times calls into the engine")
+    p.add_argument("--display", default="", help="draw: a command that gives the game a display, e.g. "
+                   "'gamescope --backend headless -W 1280 -H 720 --' (vsync off; the profiled run adds the renderer's "
+                   "own profiler)")
     p.add_argument("--admit", default=os.environ.get("ADMIT", ""))
     args = p.parse_args()
     out = os.path.abspath(args.out)
@@ -89,7 +92,8 @@ def main():
         if r.returncode != 0 or not os.path.exists(exe):
             print("export failed:", r.stdout[-2000:], r.stderr[-2000:])
             return 1
-    game_args = ["--headless", "--fixed-fps", "60"]
+    wrap = shlex.split(args.display) if args.display else []
+    game_args = ["--disable-vsync", "--fixed-fps", "60"] if args.display else ["--headless", "--fixed-fps", "60"]
     test_args = ["--", "--single", "--test=crowd", f"--crowd={args.crowd}"]
     ok = True
     columns = []   # (label, {phase: frame stats in ms})
@@ -108,7 +112,8 @@ def main():
             elif mode == "profiled":
                 port = free_port()
                 lcmd = [args.godot, "--headless", "--script", os.path.join(HERE, "profile_listen.gd"), "--",
-                        f"--port={port}", f"--out={prof_path}", "--wait=1800"] + (["--native"] if args.native else [])
+                        f"--port={port}", f"--out={prof_path}", "--wait=1800"] + (["--native"] if args.native else []) + (
+                        ["--visual"] if args.display else [])
                 listener = subprocess.Popen(lcmd, stdout=open(os.path.join(out, f"{tag}-listen.log"), "w"),
                                             stderr=subprocess.STDOUT)
                 time.sleep(2)
@@ -116,8 +121,9 @@ def main():
             else:
                 print("unknown mode", mode)
                 return 1
-            print(f"== {tag}: {args.crowd} items, {args.physics} physics, {args.wheels} wheels", flush=True)
-            code = run_game(cmd, f"practice-profile-{tag}", args.admit, os.path.join(out, f"{tag}.log"))
+            print(f"== {tag}: {args.crowd} items, {args.physics} physics, {args.wheels} wheels"
+                  f"{', drawn' if args.display else ''}", flush=True)
+            code = run_game(wrap + cmd, f"practice-profile-{tag}", args.admit, os.path.join(out, f"{tag}.log"))
             if listener:
                 try:
                     listener.wait(timeout=60)
@@ -166,6 +172,9 @@ def main():
             print("| --- | --- | --- | --- |")
             for fn in ph["functions"][:args.top]:
                 print(f"| `{fn['name']}` | {fn['calls'] / n:.1f} | {fn['self_s'] * 1000 / n:.3f} | {fn['total_s'] * 1000 / n:.3f} |")
+            if ph.get("visual"):
+                print("\nThe renderer (ms per drawn frame, CPU / GPU):", ", ".join(
+                    f"{v['area']} {v['cpu_ms']:.3f}/{v['gpu_ms']:.3f}" for v in ph["visual"]))
             if ph["servers"]:
                 print("\nServers (ms per frame):", ", ".join(f"{k} {v * 1000 / n:.3f}" for k, v in
                                                           sorted(ph["servers"].items(), key=lambda kv: -kv[1])[:10]))
