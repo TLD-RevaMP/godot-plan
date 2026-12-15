@@ -3,14 +3,21 @@ extends RefCounted
 ## method `m` it renames the game's method to `__rv_m` and adds a method called `m`, with the same parameters,
 ## that runs the hooks around the game's own one through the RevaMPLoader autoload. Works for static methods and
 ## for methods that use `await`. Not for methods of inner classes.
+## A timed method (`timed`: method -> id, see perf.gd) gets its call timed in the wrapper; a method that is only timed
+## calls the game's method directly, without the loader's hook machinery. A method that is only timed is left alone
+## if it awaits (its time would include the wait) or has an annotation like @rpc (it would stay on the renamed one):
+## those are listed in `skipped`.
 
 var error := ""
+var skipped := PackedStringArray()
+var _await := RegEx.create_from_string("(^|[^A-Za-z0-9_])await([^A-Za-z0-9_]|$)")
 
 
-func add_hooks(source: String, script_path: String, methods: Array) -> String:
+func add_hooks(source: String, script_path: String, methods: Array, timed: Dictionary = {}, hooked: Dictionary = {}) -> String:
 	var lines := source.split("\n")
 	var extra := PackedStringArray()
 	for m: String in methods:
+		var only_timed: bool = timed.has(m) and not hooked.get(m, true)
 		var start := -1
 		var is_static := false
 		for i in lines.size():
@@ -48,8 +55,12 @@ func add_hooks(source: String, script_path: String, methods: Array) -> String:
 			body_end += 1
 		var is_async := false
 		for k in range(start, body_end):
-			if " await " in " " + lines[k] + " ":
+			if _await.search(lines[k]) != null:   # also at the start of a line, after its tabs
 				is_async = true
+		if only_timed and (is_async or (start > 0 and lines[start - 1].begins_with("@"))):
+			skipped.append(m)
+			continue
+		for k in range(start, body_end):
 			# `super(...)` in the renamed method must still call the parent's `m`.
 			lines[k] = lines[k].replace("super (", "super.%s (" % m)
 		lines[start] = lines[start].replace("func %s (" % m, "func __rv_%s (" % m)
@@ -58,12 +69,23 @@ func add_hooks(source: String, script_path: String, methods: Array) -> String:
 		var vanilla := "Callable(load(%s), \"__rv_%s\")" % [_q(script_path), m] if is_static else "__rv_%s" % m
 		var call := "RevaMPLoader.%s(%s, %s, [%s], %s)" % ["run_async" if is_async else "run", _q(key),
 			"null" if is_static else "self", ", ".join(names), vanilla]
+		if only_timed:
+			call = "__rv_%s(%s)" % [m, ", ".join(names)]
 		if is_async:
 			call = "await " + call
 		var head := "%sfunc %s(%s)%s:" % ["static " if is_static else "", m, params, (" -> " + ret) if ret != "" else ""]
 		extra.append(head)
-		extra.append("\t" + (call if ret == "void" else "return " + call))
+		if timed.has(m):
+			extra.append("\tvar __rv_t := Time.get_ticks_usec()")
+			extra.append("\t" + (call if ret == "void" else "var __rv_r = " + call))
+			extra.append("\tRevaMPLoader.perf.timed(%d, Time.get_ticks_usec() - __rv_t)" % int(timed[m]))
+			if ret != "void":
+				extra.append("\treturn __rv_r")
+		else:
+			extra.append("\t" + (call if ret == "void" else "return " + call))
 		extra.append("")
+	if extra.is_empty():
+		return source
 	return "\n".join(lines) + "\n\n# --- hooks added by RevaMP's loader ---\n\n" + "\n".join(extra)
 
 
@@ -133,3 +155,15 @@ static func _split_top(s: String) -> PackedStringArray:
 	if cur.strip_edges() != "":
 		parts.append(cur)
 	return parts
+
+
+## The top-level methods of a script's text (as detok.gd writes it), for timing every method.
+static func top_level_methods(source: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	for line in source.split("\n"):
+		for prefix in ["func ", "static func "]:
+			if line.begins_with(prefix):
+				var name := line.substr(prefix.length()).get_slice(" ", 0).get_slice("(", 0)
+				if name != "" and name not in ["_init", "_static_init"] and not name.begins_with("__rv_"):
+					out.append(name)
+	return out

@@ -30,6 +30,7 @@ var players: Node3D
 var items: Node3D
 var hud: Label
 var menu: Control
+var _item_chunks := {}   # terrain chunk -> {Item: true}: which items to tell when the ground there changes
 
 
 func _ready() -> void:
@@ -38,6 +39,7 @@ func _ready() -> void:
 	terrain.name = "Terrain"
 	terrain.setup(Game.world_seed)
 	add_child(terrain)
+	terrain.ground_changed.connect(_on_ground_changed)
 
 	var car_pos := Vector3(2.0, terrain.road_height(20.0) + 1.0, 20.0)
 	terrain.ensure_around(car_pos)
@@ -110,6 +112,7 @@ func start_host() -> void:
 	multiplayer.multiplayer_peer = peer
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+	_refresh_items()
 	_started("Hosting on port %d" % Game.port)
 	_spawn_player(1)
 
@@ -121,9 +124,14 @@ func start_join(address: String) -> void:
 		say("Could not join %s: %s" % [address, error_string(err)])
 		return
 	multiplayer.multiplayer_peer = peer
-	multiplayer.connected_to_server.connect(func() -> void: say("Joined %s" % address))
+	multiplayer.connected_to_server.connect(func() -> void:
+		_refresh_items()
+		say("Joined %s" % address))
 	multiplayer.connection_failed.connect(func() -> void: say("Could not reach %s" % address))
-	multiplayer.server_disconnected.connect(func() -> void: say("The host left"))
+	multiplayer.server_disconnected.connect(func() -> void:
+		_refresh_items()
+		say("The host left"))
+	_refresh_items()   # not online until connected: nothing simulates here
 	_started("Joining %s ..." % address)
 
 
@@ -133,6 +141,28 @@ func _started(text: String) -> void:
 		menu.visible = false
 	if not Game.headless and Game.test == "":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Items decide whether they simulate when what decides it changes (Item.refresh); these are the changes Main sees.
+func _refresh_items() -> void:
+	for it in items.get_children():
+		(it as Item).refresh()
+
+
+func item_moved(it: Item, old: Vector2i, had_old: bool, k: Vector2i, has_new: bool = true) -> void:
+	if had_old and _item_chunks.has(old):
+		_item_chunks[old].erase(it)
+		if _item_chunks[old].is_empty():
+			_item_chunks.erase(old)
+	if has_new:
+		if not _item_chunks.has(k):
+			_item_chunks[k] = {}
+		_item_chunks[k][it] = true
+
+
+func _on_ground_changed(k: Vector2i, _has: bool) -> void:
+	for it: Item in _item_chunks.get(k, {}).keys():
+		it.refresh()
 
 
 func _spawn_player(id: int) -> void:
@@ -220,6 +250,8 @@ func set_holder(path: NodePath, who: int, xf: Array, lin: Vector3, ang: Vector3)
 	obj.set_multiplayer_authority(who if who != 0 else 1)
 	if who == 0:
 		obj.call("released", local_xf(xf), lin, ang)
+	elif obj.has_method("refresh"):
+		obj.call("refresh")
 
 
 # --- saving and loading (the host's world) ------------------------------------------------------------------------

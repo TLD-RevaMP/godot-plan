@@ -10,6 +10,8 @@ var holder := 0                # peer id of whoever carries it; 0 = nobody (the 
 var main: Main
 var _place_at := Transform3D()
 var _place_frame := -1         # the physics frame place() was called on; -1 = nothing to place
+var _chunk := Vector2i.ZERO    # the terrain chunk Main files it under (see _track_chunk)
+var _in_chunk := false
 
 ## Where it is in the world (64-bit), for its synchronizer instead of `position`: machines whose origins differ
 ## (see Main.shift) still agree on where it is.
@@ -85,9 +87,17 @@ func _ready() -> void:
 		cfg.property_set_replication_mode(prop, SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
 	sync.replication_config = cfg
 	add_child(sync)
+	sleeping_state_changed.connect(refresh)
+	refresh()
 
 
-func _physics_process(_delta: float) -> void:
+## Whether it simulates here and what it touches. Runs when something that decides it changes (the host's word on
+## who holds it, this machine going online, the ground under it built or dropped, waking up or falling asleep), not
+## every physics frame: a world full of items at rest costs nothing a frame (see notes/profiling-godot.md).
+func refresh() -> void:
+	if not is_inside_tree():
+		return
+	_track_chunk()
 	var mine := main.online() and is_multiplayer_authority()
 	# Copies don't simulate, a carried item follows the hand, and nothing falls where the ground isn't built yet.
 	var want_freeze := not mine or holder != 0 or not main.terrain.has_ground(global_position)
@@ -98,6 +108,29 @@ func _physics_process(_delta: float) -> void:
 	if collision_layer != layer:
 		collision_layer = layer
 		collision_mask = layer
+	# Only a moving item it simulates needs watching: it may roll onto ground that isn't built.
+	set_physics_process(not freeze and not sleeping)
+
+
+func _physics_process(_delta: float) -> void:
+	if not _in_chunk or main.terrain.chunk_of(global_position) != _chunk:
+		refresh()
+
+
+## Main keeps the items by chunk, to tell them when the ground there changes.
+func _track_chunk() -> void:
+	var k := main.terrain.chunk_of(global_position)
+	if _in_chunk and k == _chunk:
+		return
+	main.item_moved(self, _chunk, _in_chunk, k)
+	_chunk = k
+	_in_chunk = true
+
+
+func _exit_tree() -> void:
+	if _in_chunk and main:
+		main.item_moved(self, _chunk, true, Vector2i.ZERO, false)
+		_in_chunk = false
 
 
 ## The carrier moves it to its hand every physics frame.
@@ -139,3 +172,4 @@ func released(xf: Transform3D, lin: Vector3, ang: Vector3) -> void:
 		freeze = false
 		linear_velocity = lin
 		angular_velocity = ang
+	refresh()

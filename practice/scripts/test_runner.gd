@@ -999,12 +999,14 @@ func _crowd() -> void:
 	await _real_wait(2.0)   # the debugger sends its last frames before the game quits
 
 
-## Frames go by until `secs` of real time have passed (under --fixed-fps the game's own time runs much faster).
+## Lets `secs` of real time pass over a few frames, for the debugger's messages (it sends on a thread of its own,
+## and reads what comes in once a frame). Spinning frames instead would run the game's own clock on by minutes under
+## --fixed-fps.
 func _real_wait(secs: float) -> void:
 	if not EngineDebugger.is_active():
 		return
-	var until := Time.get_ticks_msec() + int(secs * 1000.0)
-	while Time.get_ticks_msec() < until:
+	for i in 20:
+		OS.delay_msec(int(secs * 50.0))
 		await get_tree().process_frame
 
 

@@ -30,6 +30,9 @@ const ROAD_AMPLITUDE := 12.0
 var world_seed := 0
 var noise := FastNoiseLite.new()
 var road_noise := FastNoiseLite.new()
+## A chunk got collision (has) or lost it (not has). Emitted on the main thread, before the next physics step.
+signal ground_changed(k: Vector2i, has: bool)
+
 ## Vector2i -> {"node": Node3D, "level": int, "collide": bool}: the chunks built.
 var chunks := {}
 var ground_material := StandardMaterial3D.new()
@@ -234,7 +237,10 @@ func _update(t0: int) -> void:
 			var node: Node3D = chunks[k]["node"]
 			remove_child(node)
 			node.queue_free()
+			var had: bool = chunks[k]["collide"]
 			chunks.erase(k)
+			if had:
+				ground_changed.emit(k, false)
 
 
 func _work_out_want(centres: Array[Vector2i]) -> void:
@@ -447,6 +453,7 @@ func _commit(k: Vector2i, r: Dictionary) -> void:
 		rmi.mesh = road_mesh
 		node.add_child(rmi)
 
+	var had: bool = chunks.has(k) and chunks[k]["collide"]
 	if chunks.has(k):
 		var old: Node3D = chunks[k]["node"]
 		remove_child(old)
@@ -455,6 +462,8 @@ func _commit(k: Vector2i, r: Dictionary) -> void:
 	add_child(node)
 	chunks[k] = {"node": node, "level": r["level"], "collide": r["collide"]}
 	built += 1
+	if had != r["collide"]:
+		ground_changed.emit(k, r["collide"])
 
 
 static func _flat_arrays(verts: PackedVector3Array) -> Array:
@@ -475,4 +484,7 @@ func _drop_collision(k: Vector2i) -> void:
 	if body:
 		node.remove_child(body)
 		body.queue_free()
+	var had: bool = chunks[k]["collide"]
 	chunks[k]["collide"] = false
+	if had:
+		ground_changed.emit(k, false)

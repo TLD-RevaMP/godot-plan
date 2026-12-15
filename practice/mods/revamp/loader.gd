@@ -34,6 +34,7 @@ const Mp := preload("mp.gd")
 const BugReport := preload("bugreport.gd")
 const Catalog := preload("catalog.gd")
 const Bridge := preload("bridge.gd")
+const Perf := preload("perf.gd")
 const ZIP_DIR := "user://revamp"
 const VERSION := "0.1.0"
 
@@ -48,6 +49,9 @@ var catalog: Node         # installing mods from the catalog (catalog.gd)
 var bridge: Node          # the test bridge (bridge.gd), listening only with --revamp-bridge=PORT
 var bridge_commands := {} # mods' own bridge commands: name -> Callable(args: String) -> Variant
 var game_main: Node       # the game's world node with its floating origin, if it has one (see _find_origin)
+var perf: Node            # frame times and timed methods (perf.gd), from _init on
+var timed := {}           # "res://path.gd::method" -> true: game methods to time (time_method, --revamp-time=)
+var _time_all := false
 
 ## The game's origin moved: everything this machine shows moved by -delta. The loader moves shared objects itself;
 ## a mod with objects of its own in the world moves them here.
@@ -61,15 +65,26 @@ func _init() -> void:
 	bugs.name = "BugReport"
 	bugs.loader = self
 	bugs.start_logging()
+	perf = Perf.new()
+	perf.name = "Perf"
+	perf.loader = self
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--revamp-time="):
+			for key in arg.trim_prefix("--revamp-time=").split(",", false):
+				if key == "all":
+					_time_all = true
+				elif "::" in key:
+					timed[key] = true
 	_load_mods(mods_dir())
 
-	var targets := {}   # script path -> methods to hook
-	for key: String in hooks:
+	var targets := {}   # script path -> methods to hook or time
+	for key: String in hooks.keys() + timed.keys():
 		var path := key.get_slice("::", 0)
 		if not targets.has(path):
 			targets[path] = []
-		targets[path].append(key.get_slice("::", 1))
-	if "--revamp-rebuild-all" in OS.get_cmdline_user_args():
+		if key.get_slice("::", 1) not in targets[path]:
+			targets[path].append(key.get_slice("::", 1))
+	if "--revamp-rebuild-all" in OS.get_cmdline_user_args() or _time_all:
 		for path in _game_scripts("res://"):
 			if not targets.has(path):
 				targets[path] = []
@@ -92,12 +107,26 @@ func _init() -> void:
 		var source := _game_source(path)
 		if source == "":
 			continue
-		if not targets[path].is_empty():
+		var methods: Array = targets[path]
+		if _time_all:
+			for m in Hooker.top_level_methods(source):
+				if m not in methods:
+					methods.append(m)
+		if not methods.is_empty():
 			var hooker := Hooker.new()
-			source = hooker.add_hooks(source, path, targets[path])
+			var ids := {}
+			var hooked := {}
+			for m: String in methods:
+				var key := "%s::%s" % [path, m]
+				hooked[m] = hooks.has(key)
+				if _time_all or timed.has(key):
+					ids[m] = perf.add_key(key)
+			source = hooker.add_hooks(source, path, methods, ids, hooked)
 			if source == "":
 				_fail(hooker.error)
 				continue
+			if not hooker.skipped.is_empty():
+				_say("not timed in %s (await or an annotation): %s" % [path, ", ".join(hooker.skipped)])
 		# The text goes at the script's own path (a class_name script compiled at another path "hides a global
 		# script class"), and the game's remap to its token file is replaced by one pointing at that text.
 		zip.start_file(path.trim_prefix("res://"))
@@ -129,6 +158,7 @@ func _ready() -> void:
 	bridge.name = "Bridge"
 	bridge.loader = self
 	add_child(bridge)
+	add_child(perf)
 	get_tree().process_frame.connect(_verify, CONNECT_ONE_SHOT)
 	get_tree().process_frame.connect(_mods_ready, CONNECT_ONE_SHOT)
 
@@ -144,6 +174,12 @@ func _mods_ready() -> void:
 ## machine); apply(object, state) shows a new state (on every machine, whenever it changes).
 func register_type(type_name: String, create: Callable, apply: Callable) -> void:
 	types[type_name] = {"create": create, "apply": apply}
+
+
+## For mods: time a game method (top-level, without await) from the start; `perf` on the bridge and perf.json in
+## bug reports list it. Only in `register`: the scripts are rebuilt once, before the game starts.
+func time_method(script_path: String, method: String) -> void:
+	timed["%s::%s" % [script_path, method]] = true
 
 
 ## For mods: a file of their own in bug reports. make() returns a String, PackedByteArray, Dictionary or null.
