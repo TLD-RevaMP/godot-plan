@@ -139,7 +139,8 @@ rebuilds and hooks the game's scripts there too: GDScript's binary tokens are th
   player, the host simulates it at 5000 km on its own machine, with coarse positions. RevaMP's Unity design gives
   physics to the nearest player instead; the practice game doesn't.
 - What a floating origin looks like when drawn (the checks run headless).
-- What double precision costs in frame time: we measured precision, not speed.
+- What double precision costs in drawing and memory. Its cost in frame time on the CPU's side was measured later: none
+  beyond run-to-run noise ([profiling-godot.md](profiling-godot.md), 2026-12-15).
 - A double-precision C# game (it needs a double build of Godot's .NET side too), and a double build on Windows.
 
 ## Traps

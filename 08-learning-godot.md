@@ -126,7 +126,29 @@ The order of the rest can change once we know the language.
   included; RevaMP's loader gives mods `world_of`, `local_of` and `origin_shifted`. A double-precision Godot, built
   from source, was checked too. `practice/tools/farcheck.py`. Details:
   [notes/far-from-the-origin.md](notes/far-from-the-origin.md).
-- Still to do inside Track 1: profiling, and the exported builds (GDScript and C#).
+- **Profiling: done (2026-12-15).** Godot's own profiler, headless: `practice/tools/profile_listen.gd` is the
+  editor's side of the remote debugger, so a debug run on the bench sends its per-function script times, physics
+  stages and renderer times to a file. A crowd test (2000 loose items along the road, run with `--fixed-fps` so a
+  frame's wall time is its cost) found two real problems in the practice game and both are fixed: every item
+  checked its state every physics frame (frames 2.9 ms → 0.43 ms standing in the release build), and every item
+  made its own mesh and material, which stopped Godot's renderer from drawing them together (1719 → 257 draw
+  calls driving through them). For release builds, where Godot's profiler doesn't exist, RevaMP's loader now
+  records frame times for bug reports and times the game's methods by name (`--revamp-time=`); it ranks the same
+  methods first. Jolt ran the crowd about a quarter faster than Godot Physics. Details:
+  [notes/profiling-godot.md](notes/profiling-godot.md).
+- **Exporting, and reading a finished game: done (2026-12-15).** What a GDScript and a C# export ship, every way
+  Godot offers to export scripts (text, tokens, compressed tokens, embedded, encrypted with a template built with
+  a key), and what can be read back: tokens give back every name, a C# build ships its whole .NET runtime and a
+  `.pdb` with the build machine's paths. RevaMP's loader hooks the game in every variant, encrypted included,
+  because it reads through the engine; it now deletes its rebuilt scripts when the game ends. Whether to hook an
+  encrypted game is a question of permission, left open. `practice/tools/exportcheck.py`, `pckls.py`,
+  `practice-cs/tools/asmlist`. Details: [notes/what-a-godot-game-ships.md](notes/what-a-godot-game-ships.md).
+- **Track 2 step 6, Linux and Proton: done (2026-12-15).** The GDScript game's Windows build under Proton gets
+  RevaMP's loader through `override.cfg` with a path relative to the game's folder (or the `Z:` path), not the Linux
+  path; the relative path works everywhere. `practice/tools/protoncheck.py`. Details: "Windows builds under Proton"
+  in [notes/modding-an-exported-godot-game.md](notes/modding-an-exported-godot-game.md).
+- Track 1 and Track 2 are done on the practice games; Track 3's tools (bridge, bench, bug reports, catalog) are
+  in place. What is left are the "Not checked" lists in the notes, and the real game.
 
 ## Where it runs
 
