@@ -5,7 +5,7 @@
 
 Copies the practice game (and practice-cs for l3) into build/, sets `physics/3d/physics_engine` in the copy's
 project.godot ("Jolt Physics" or "DEFAULT", which is Godot Physics) and `practice/car/wheels` (Godot's VehicleWheel3D,
-or the game's own WheelCollider-style wheels, scripts/wheel.gd), and runs each check on that copy, the way a game
+or the game's own WheelCollider-style wheels, scripts/wheel.gd; "engine": those with the drivetrain, scripts/drivetrain.gd), and runs each check on that copy, the way a game
 built like that would be. The checks themselves are unchanged. GODOT, GODOT_MONO, DOTNET_ROOT and ADMIT are
 passed through. Exit code 0 when every check passes. Standard library only.
 """
@@ -44,7 +44,10 @@ def copy_project(src, dest, engine, wheels="vehicle", origin=True, template=""):
         text += "\n[physics]\n"
     text = text.replace("[physics]\n", f'[physics]\n\n3d/physics_engine="{ENGINES[engine]}"\n', 1)
     text = re.sub(r'(?ms)^\[practice\]\n.*?(?=^\[|\Z)', "", text)
-    text += f'\n[practice]\n\ncar/wheels="{wheels}"\nworld/floating_origin={"true" if origin else "false"}\n'
+    # "engine": the own wheels with the drivetrain (engine, clutch, gears: scripts/drivetrain.gd).
+    text += (f'\n[practice]\n\ncar/wheels="{"own" if wheels == "engine" else wheels}"\n'
+             f'car/drivetrain="{"engine" if wheels == "engine" else "direct"}"\n'
+             f'world/floating_origin={"true" if origin else "false"}\n')
     with open(path, "w") as f:
         f.write(text)
     if template:   # a custom release template (a double-precision build) for the exporting checks
@@ -60,7 +63,7 @@ def copy_project(src, dest, engine, wheels="vehicle", origin=True, template=""):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--physics", choices=sorted(ENGINES), required=True)
-    p.add_argument("--wheels", choices=["vehicle", "own"], default="vehicle")
+    p.add_argument("--wheels", choices=["vehicle", "own", "engine"], default="vehicle")
     p.add_argument("--origin", choices=["on", "off"], default="on", help="the floating origin")
     p.add_argument("--template", default="", help="a custom release template, e.g. a double-precision build "
                    "(set GODOT to the matching editor)")

@@ -14,7 +14,7 @@ extends Node3D
 
 const PlayerScene := preload("res://scenes/player.tscn")
 const ITEM_COUNT := 6
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
 const SHIFT_CHUNKS := 32      # the player this many chunks (2048 m) from the origin: shift
 
 signal origin_shifted(delta: Vector3)   # everything moved by -delta (local metres)
@@ -248,6 +248,8 @@ func set_holder(path: NodePath, who: int, xf: Array, lin: Vector3, ang: Vector3)
 		return
 	obj.set("holder", who)
 	obj.set_multiplayer_authority(who if who != 0 else 1)
+	if obj.has_method("net_reset"):
+		obj.call("net_reset")
 	if who == 0:
 		obj.call("released", local_xf(xf), lin, ang)
 	elif obj.has_method("refresh"):
@@ -256,37 +258,140 @@ func set_holder(path: NodePath, who: int, xf: Array, lin: Vector3, ang: Vector3)
 
 # --- saving and loading (the host's world) ------------------------------------------------------------------------
 
+## How saves are written (project setting practice/save/format): "json" (text, the first format), "binary"
+## (Godot's var_to_bytes) or "zstd" (the same, compressed with zstd). Loading reads any of them, by their first bytes.
+var save_format: String = str(ProjectSettings.get_setting("practice/save/format", "json"))
+## Loading many items: 0 (the default) makes them all at once; above 0, the nearest ones at once and the rest a few
+## at a time, this many microseconds of each frame, nearest first (see _process).
+var load_budget_usec: int = int(ProjectSettings.get_setting("practice/save/load_budget_usec", 0))
+var save_stats := {}          # the last save's and load's timings, for tests and the bug report
+var _pending: Array = []      # items still to make after a budgeted load: [name, kind, xf array, sleeping], farthest first
+var _save_task := -1          # a save being written on a worker thread
+
+
+## The world as a save holds it (version 2): the car, the player, and every item with its kind and whether it was at
+## rest, in world coordinates. Items are kept as flat packed arrays (one name, kind, rest bit and 7 numbers each),
+## which every format holds compactly.
+func save_data() -> Dictionary:
+	var names := PackedStringArray()
+	var kinds := PackedByteArray()
+	var still := PackedByteArray()
+	var xfs := PackedFloat64Array()
+	for it: Item in items.get_children():
+		if it.is_queued_for_deletion():
+			continue
+		names.append(String(it.name))
+		kinds.append(it.kind)
+		still.append(1 if it.sleeping or it.freeze else 0)
+		xfs.append_array(world_xf(it.global_transform))
+	for p: Array in _pending:   # a budgeted load not finished yet: those items are part of the world too
+		names.append(p[0])
+		kinds.append(p[1])
+		still.append(1 if p[3] else 0)
+		xfs.append_array(p[2])
+	var data := {"version": SAVE_VERSION, "seed": Game.world_seed, "car": world_xf(car.global_transform),
+		"items": {"names": names, "kinds": kinds, "still": still, "xf": xfs}}
+	var me := local_player()
+	if me and me.driving == null:
+		data["player"] = world_xf(me.global_transform)
+	return data
+
+
+static func encode_save(data: Dictionary, format: String) -> PackedByteArray:
+	if format == "json":
+		# Godot's JSON doesn't write packed arrays as JSON arrays: make them plain arrays first. full_precision: it
+		# otherwise writes about 14 significant digits.
+		var plain := data.duplicate(true)
+		var it: Dictionary = plain["items"]
+		for k: String in it:
+			it[k] = Array(it[k])
+		return JSON.stringify(plain, "", false, true).to_utf8_buffer()
+	var raw := var_to_bytes(data)
+	if format == "zstd":
+		return _zstd(raw)
+	return "PBS1".to_ascii_buffer() + raw
+
+
+static func _zstd(raw: PackedByteArray) -> PackedByteArray:
+	var head := "PZS1".to_ascii_buffer()
+	head.resize(8)
+	head.encode_u32(4, raw.size())
+	return head + raw.compress(FileAccess.COMPRESSION_ZSTD)
+
+
+static func decode_save(bytes: PackedByteArray) -> Variant:
+	if bytes.size() >= 8 and bytes.slice(0, 4).get_string_from_ascii() == "PZS1":
+		var size := bytes.decode_u32(4)
+		return bytes_to_var(bytes.slice(8).decompress(size, FileAccess.COMPRESSION_ZSTD))
+	if bytes.size() >= 4 and bytes.slice(0, 4).get_string_from_ascii() == "PBS1":
+		return bytes_to_var(bytes.slice(4))
+	return JSON.parse_string(bytes.get_string_from_utf8())
+
+
 func save_game(path: String) -> bool:
 	if not multiplayer.is_server():
 		say("Only the host saves")
 		return false
-	var data := {
-		"version": SAVE_VERSION,
-		"seed": Game.world_seed,
-		"car": world_xf(car.global_transform),
-		"items": {},
-	}
-	for it in items.get_children():
-		data["items"][it.name] = world_xf((it as Node3D).global_transform)
-	var me := local_player()
-	if me and me.driving == null:
-		data["player"] = world_xf(me.global_transform)
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f == null:
-		say("Could not save: %s" % error_string(FileAccess.get_open_error()))
+	var t0 := Time.get_ticks_usec()
+	var data := save_data()
+	var t1 := Time.get_ticks_usec()
+	var bytes := encode_save(data, save_format)
+	var t2 := Time.get_ticks_usec()
+	var ok := _write(path, bytes)
+	save_stats["save"] = {"format": save_format, "items": (data["items"]["names"] as PackedStringArray).size(),
+		"bytes": bytes.size(), "gather_ms": (t1 - t0) / 1000.0, "encode_ms": (t2 - t1) / 1000.0,
+		"write_ms": (Time.get_ticks_usec() - t2) / 1000.0, "main_thread_ms": (Time.get_ticks_usec() - t0) / 1000.0}
+	if ok:
+		say("Saved")
+	return ok
+
+
+## The same, but only gathering the world happens on the main thread: encoding and writing go to a worker thread
+## (the world doesn't wait for the disk). Emits save_written(path, ok) on the main thread when done.
+signal save_written(path: String, ok: bool)
+func save_game_in_background(path: String) -> bool:
+	if not multiplayer.is_server() or _save_task != -1:
 		return false
-	f.store_string(JSON.stringify(data, "\t"))
-	say("Saved")
+	var t0 := Time.get_ticks_usec()
+	var data := save_data()
+	var format := save_format
+	save_stats["save"] = {"format": format, "items": (data["items"]["names"] as PackedStringArray).size(),
+		"main_thread_ms": (Time.get_ticks_usec() - t0) / 1000.0, "background": true}
+	_save_task = WorkerThreadPool.add_task(func() -> void:
+		var t1 := Time.get_ticks_usec()
+		var bytes := Main.encode_save(data, format)
+		var ok := Main._write(path, bytes)
+		_save_done.call_deferred(path, ok, bytes.size(), (Time.get_ticks_usec() - t1) / 1000.0), false, "save")
 	return true
+
+
+func _save_done(path: String, ok: bool, size: int, worker_ms: float) -> void:
+	WorkerThreadPool.wait_for_task_completion(_save_task)
+	_save_task = -1
+	save_stats["save"]["bytes"] = size
+	save_stats["save"]["worker_ms"] = worker_ms
+	say("Saved" if ok else "Could not save")
+	save_written.emit(path, ok)
+
+
+static func _write(path: String, bytes: PackedByteArray) -> bool:
+	# Into a new file first, then over the old one: a crash while writing leaves the old save whole.
+	var f := FileAccess.open(path + ".new", FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_buffer(bytes)
+	f.close()
+	return DirAccess.rename_absolute(path + ".new", path) == OK
 
 
 func load_game(path: String) -> bool:
 	if not multiplayer.is_server():
 		say("Only the host loads")
 		return false
-	var text := FileAccess.get_file_as_string(path)
-	var data = JSON.parse_string(text)
-	if typeof(data) != TYPE_DICTIONARY or int(data.get("version", 0)) != SAVE_VERSION:
+	var t0 := Time.get_ticks_usec()
+	var data = decode_save(FileAccess.get_file_as_bytes(path))
+	var t1 := Time.get_ticks_usec()
+	if typeof(data) != TYPE_DICTIONARY or not int(data.get("version", 0)) in [1, SAVE_VERSION]:
 		say("Not a save this game can read")
 		return false
 	if int(data["seed"]) != Game.world_seed:
@@ -302,19 +407,114 @@ func load_game(path: String) -> bool:
 	var car_xf := local_xf(data["car"])
 	terrain.ensure_around(car_xf.origin)
 	car.place(car_xf)
-	for item_name: String in data["items"]:
-		var it := items.get_node_or_null(item_name) as Item
-		if it:
-			var xf := local_xf(data["items"][item_name])
-			terrain.ensure_around(xf.origin)
-			it.place(xf)
 	var me := local_player()
+	var pxf := local_xf(data["player"]) if data.has("player") else car_xf
 	if me and data.has("player") and me.driving == null:
-		var pxf := local_xf(data["player"])
 		terrain.ensure_around(pxf.origin)
 		me.teleport(pxf.origin, pxf.basis.get_euler().y)
+
+	# The items: version 1 named the game's own items only; version 2 has every item, packed.
+	var want: Array = []       # [name, kind, xf array, still]
+	if int(data["version"]) == 1:
+		for item_name: String in data["items"]:
+			var it := items.get_node_or_null(item_name) as Item
+			if it:
+				want.append([item_name, it.kind, data["items"][item_name], false])
+	else:
+		var d: Dictionary = data["items"]
+		var names: Array = Array(d["names"])
+		var kinds: Array = Array(d["kinds"])
+		var still: Array = Array(d["still"])
+		var xfs: Array = Array(d["xf"])
+		for i in names.size():
+			want.append([str(names[i]), int(kinds[i]), xfs.slice(i * 7, i * 7 + 7), int(still[i]) != 0])
+	_pending.clear()
+	var keep := {}
+	for w: Array in want:
+		keep[w[0]] = true
+	var removed := 0
+	for it: Item in items.get_children():
+		if not keep.has(String(it.name)):
+			items.remove_child(it)
+			it.queue_free()
+			removed += 1
+	var placed := 0
+	var made := 0
+	if load_budget_usec > 0:
+		# Nearest first: into rings of 16 m around where the player will be, no sorting (a GDScript comparator over
+		# 10,000 items took 200 ms); the far ones wait in _pending, farthest first, so the next to make is at the end.
+		var focus_w := world_of(pxf.origin)
+		var rings: Array = []
+		for w: Array in want:
+			var ring := int(sqrt(_dist2(w[2], focus_w)) / 16.0)
+			while rings.size() <= ring:
+				rings.append([])
+			rings[ring].append(w)
+		rings.reverse()
+		_pending = []
+		for ring: Array in rings:
+			_pending.append_array(ring)
+		var r := _make_pending(load_budget_usec)
+		placed = r[0]
+		made = r[1]
+	else:
+		for w: Array in want:
+			if _put_item(w, want.size() <= 64):
+				made += 1
+			else:
+				placed += 1
+	save_stats["load"] = {"items": want.size(), "decode_ms": (t1 - t0) / 1000.0,
+		"main_thread_ms": (Time.get_ticks_usec() - t0) / 1000.0, "placed": placed, "made": made, "removed": removed,
+		"pending": _pending.size()}
 	say("Loaded")
 	return true
+
+
+static func _dist2(xf: Array, w: PackedFloat64Array) -> float:
+	return (float(xf[0]) - w[0]) ** 2 + (float(xf[2]) - w[2]) ** 2
+
+
+## Puts an item where a save says: moves the one of that name, or makes it. Returns whether it was made. `ground`:
+## build the ground under it first (a few items; with many, only the player's ground is built at once and the rest
+## stay frozen until theirs is there, see Item.refresh).
+func _put_item(w: Array, ground := false) -> bool:
+	var xf := local_xf(w[2])
+	var it := items.get_node_or_null(NodePath(w[0])) as Item
+	var made := it == null
+	if made:
+		it = Item.new()
+		it.name = w[0]
+		it.kind = w[1]
+		it.transform = xf
+		it.add_to_group("shifts")
+		items.add_child(it)
+	if ground:
+		terrain.ensure_around(xf.origin)
+	it.place(xf)
+	# At rest when saved: put it to sleep, so a loaded world doesn't wake every item to fall and settle again.
+	if w[3]:
+		it.sleeping = true
+	return made
+
+
+## Makes pending items for up to `budget` microseconds. Returns [placed, made].
+func _make_pending(budget: int) -> Array:
+	var t0 := Time.get_ticks_usec()
+	var placed := 0
+	var made := 0
+	while not _pending.is_empty() and Time.get_ticks_usec() - t0 < budget:
+		if _put_item(_pending.pop_back()):
+			made += 1
+		else:
+			placed += 1
+	return [placed, made]
+
+
+func _process(_delta: float) -> void:
+	if not _pending.is_empty():
+		_make_pending(load_budget_usec)
+		if _pending.is_empty():
+			save_stats["load"]["all_made_msec"] = Time.get_ticks_msec()
 
 
 # --- the floating origin ---------------------------------------------------------------------------------------

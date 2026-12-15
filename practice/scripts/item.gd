@@ -99,6 +99,7 @@ func _ready() -> void:
 		cfg.add_property(prop)
 		cfg.property_set_replication_mode(prop, SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
 	sync.replication_config = cfg
+	sync.replication_interval = NetSmooth.send_interval()
 	add_child(sync)
 	sleeping_state_changed.connect(refresh)
 	refresh()
@@ -155,12 +156,16 @@ func carry_to(xf: Transform3D) -> void:
 ## Puts the item somewhere, at rest (loading a save).
 func place(xf: Transform3D) -> void:
 	global_transform = xf
+	# Put somewhere new, it must work out again whether it simulates (frozen for lack of ground where it was, it
+	# would hang in the air where it is put: found by the journey test), and wake up so it falls if it should.
+	sleeping = false
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
 	# A moving body's next physics step can overwrite a transform set from outside it (found through the L6 bridge:
 	# loading with the key while the car rolled left it where it was). Set it again inside the step, once.
 	_place_at = xf
 	_place_frame = Engine.get_physics_frames()
+	refresh()
 
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:

@@ -37,10 +37,12 @@ func _init() -> void:
 	var sync := MultiplayerSynchronizer.new()
 	sync.name = "Sync"
 	var cfg := SceneReplicationConfig.new()
-	for prop in [".:net_at", ".:rotation", "Head:rotation", ".:in_car"]:
+	var props := [".:net_state", "Head:rotation", ".:in_car"] if _smooth else [".:net_at", ".:rotation", "Head:rotation", ".:in_car"]
+	for prop in props:
 		cfg.add_property(prop)
 		cfg.property_set_replication_mode(prop, SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
 	sync.replication_config = cfg
+	sync.replication_interval = NetSmooth.send_interval()
 	add_child(sync)
 
 
@@ -229,6 +231,24 @@ var net_at: PackedFloat64Array:
 		var m := _main()
 		if m and value.size() == 3:
 			position = m.local_of(value[0], value[1], value[2])
+
+
+## With smoothing on (NetSmooth, practice/net/smoothing), the synchronizer sends this instead of net_at and rotation:
+## the owner's clock, world position and rotation in one, so the copies can show where it was a moment ago, smoothly.
+var net_state: PackedFloat64Array:
+	get:
+		return NetSmooth.state_of(_main(), self)
+	set(value):
+		if _smooth:
+			_smooth.push(value)
+var _smooth: NetSmooth = NetSmooth.new() if NetSmooth.enabled() else null
+
+
+func _process(_delta: float) -> void:
+	if _smooth and _smooth.has_state() and not is_multiplayer_authority() and _main():
+		var s := _smooth.sample()
+		var w: PackedFloat64Array = s[0]
+		global_transform = Transform3D(Basis(s[1] as Quaternion), main.local_of(w[0], w[1], w[2]))
 
 
 # A spawned copy's synchronizer can set net_at before _ready has found Main.

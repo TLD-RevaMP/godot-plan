@@ -303,6 +303,10 @@ func _body(body: PhysicsBody3D, distance: float) -> Dictionary:
 		func(w: Node) -> Dictionary: return w.call("wheel_info"))
 	if not own.is_empty():
 		d["wheels"] = own
+	if body.has_method("drivetrain_info"):
+		var dt: Dictionary = body.call("drivetrain_info")
+		if not dt.is_empty():
+			d["drivetrain"] = dt
 	return d
 
 

@@ -29,6 +29,7 @@ var sideways_friction := {"extremum_slip": 0.2, "extremum_value": 1.0, "asymptot
 var motor_torque := 0.0        # N m, positive drives the car toward its front
 var brake_torque := 0.0        # N m
 var steer_angle := 0.0         # radians about the car's up axis, positive = left
+var drive_inertia := 0.0       # kg m^2 the drivetrain adds while the engine turns with this wheel (Drivetrain)
 
 # State, readable by anyone (the bug report, a mod).
 var spin := 0.0                # rad/s
@@ -87,7 +88,7 @@ func simulate(state: PhysicsDirectBodyState3D, body: RigidBody3D, share: float) 
 	var up := xf.basis.y.normalized()
 	var mount := xf * position
 	var reach := suspension_distance + radius
-	var inertia := 0.5 * wheel_mass * radius * radius
+	var inertia := 0.5 * wheel_mass * radius * radius + drive_inertia
 	var query := PhysicsRayQueryParameters3D.create(mount, mount - up * reach)
 	query.exclude = [body.get_rid()]
 	var hit := state.get_space_state().intersect_ray(query)

@@ -58,7 +58,7 @@ func _init() -> void:
 func _add_actions() -> void:
 	var keys := {
 		"forward": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D,
-		"jump": KEY_SPACE, "use": KEY_E, "grab": KEY_F,
+		"jump": KEY_SPACE, "use": KEY_E, "grab": KEY_F, "gear_up": KEY_R, "gear_down": KEY_Q,
 		"save": KEY_F5, "load": KEY_F9, "menu": KEY_ESCAPE,
 	}
 	for action: String in keys:
