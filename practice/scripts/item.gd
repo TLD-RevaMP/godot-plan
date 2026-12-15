@@ -32,17 +32,17 @@ func _main() -> Main:
 	return main
 
 
-func _ready() -> void:
-	main = get_node("/root/Main") as Main
-	add_to_group("shared")
-	freeze_mode = RigidBody3D.FREEZE_MODE_STATIC   # see Car: a moved kinematic body hits things
-	continuous_cd = true
+static var _looks := {}   # kind -> [Mesh, Shape3D]
+
+
+static func _look(k: int) -> Array:
+	if _looks.has(k):
+		return _looks[k]
 	var mat := StandardMaterial3D.new()
-	var mesh: Mesh
+	var mesh: PrimitiveMesh
 	var shape: Shape3D
-	match kind:
+	match k:
 		Kind.CRATE:
-			mass = 10.0
 			mat.albedo_color = Color(0.55, 0.4, 0.22)
 			var bm := BoxMesh.new()
 			bm.size = Vector3(0.6, 0.6, 0.6)
@@ -51,7 +51,6 @@ func _ready() -> void:
 			bs.size = bm.size
 			shape = bs
 		Kind.CANISTER:
-			mass = 20.0
 			mat.albedo_color = Color(0.75, 0.1, 0.08)
 			var bm := BoxMesh.new()
 			bm.size = Vector3(0.2, 0.5, 0.35)
@@ -60,7 +59,6 @@ func _ready() -> void:
 			bs.size = bm.size
 			shape = bs
 		_:
-			mass = 15.0
 			mat.albedo_color = Color(0.06, 0.06, 0.06)
 			var cm := CylinderMesh.new()
 			cm.top_radius = 0.35
@@ -71,7 +69,22 @@ func _ready() -> void:
 			cs.radius = 0.35
 			cs.height = 0.22
 			shape = cs
-	(mesh as PrimitiveMesh).material = mat
+	mesh.material = mat
+	_looks[k] = [mesh, shape]
+	return _looks[k]
+
+
+func _ready() -> void:
+	main = get_node("/root/Main") as Main
+	add_to_group("shared")
+	freeze_mode = RigidBody3D.FREEZE_MODE_STATIC   # see Car: a moved kinematic body hits things
+	continuous_cd = true
+	mass = [10.0, 20.0, 15.0][kind]
+	# One mesh (with its material) and one shape per kind, shared by every item of that kind: made once, not per
+	# item (see notes/profiling-godot.md).
+	var look: Array = _look(kind)
+	var mesh: Mesh = look[0]
+	var shape: Shape3D = look[1]
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	add_child(mi)

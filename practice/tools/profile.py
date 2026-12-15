@@ -173,8 +173,16 @@ def main():
             for fn in ph["functions"][:args.top]:
                 print(f"| `{fn['name']}` | {fn['calls'] / n:.1f} | {fn['self_s'] * 1000 / n:.3f} | {fn['total_s'] * 1000 / n:.3f} |")
             if ph.get("visual"):
-                print("\nThe renderer (ms per drawn frame, CPU / GPU):", ", ".join(
-                    f"{v['area']} {v['cpu_ms']:.3f}/{v['gpu_ms']:.3f}" for v in ph["visual"]))
+                # Godot's visual profiler sends, per stage, the time since the frame began (CPU and GPU), not the
+                # stage's own time: a stage takes until the next one starts.
+                vis = ph["visual"]
+                cpu_total, gpu_total = max(v["cpu_ms"] for v in vis), max(v["gpu_ms"] for v in vis)
+                stages = []
+                for a, b in zip(vis, vis[1:]):
+                    stages.append((a["area"], b["cpu_ms"] - a["cpu_ms"], b["gpu_ms"] - a["gpu_ms"]))
+                print(f"\nThe renderer, per drawn frame: {cpu_total:.3f} ms CPU, {gpu_total:.3f} ms GPU. Longest stages "
+                      "(CPU / GPU ms): " + ", ".join(f"{n} {c:.3f}/{g:.3f}" for n, c, g in
+                                                     sorted(stages, key=lambda t: -(t[1] + t[2]))[:6]))
             if ph["servers"]:
                 print("\nServers (ms per frame):", ", ".join(f"{k} {v * 1000 / n:.3f}" for k, v in
                                                           sorted(ph["servers"].items(), key=lambda kv: -kv[1])[:10]))
