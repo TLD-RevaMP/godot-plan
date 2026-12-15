@@ -80,7 +80,9 @@ anywhere, and the driver stays in.
 **Two players** (`practice/tools/l6check.py`, through the test bridge): both 5000 km out at the same origin, the host
 sees the joiner walk where the joiner is. With the joiner 3 km further on, on another origin, the host still sees it
 in the same place in the world, and a beacon the joiner puts down there (a mod's shared object) is in the same world
-place on both.
+place on both. A pin the beacon mod puts down for this machine only (an object of the mod's own, not shared), which
+the mod moves itself on the loader's `origin_shifted`, stays at its place in the world while the joiner's origin
+moves by 46 chunks (0.0000 m off; checked 2026-12-15).
 
 Every check (L1 to L6) passes with the floating origin in: Godot's car on Godot Physics, and the own wheels on Jolt
 (runs `physics-godot-vehicle-20261215-004842`, `physics-jolt-own-20261215-013049`), with the three far checks in
@@ -139,8 +141,6 @@ rebuilds and hooks the game's scripts there too: GDScript's binary tokens are th
 - What a floating origin looks like when drawn (the checks run headless).
 - What double precision costs in frame time: we measured precision, not speed.
 - A double-precision C# game (it needs a double build of Godot's .NET side too), and a double build on Windows.
-- A mod with objects of its own in the world reacting to `origin_shifted`: none of ours has any; the signal itself
-  is untested.
 
 ## Traps
 

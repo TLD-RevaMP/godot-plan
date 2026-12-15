@@ -255,6 +255,8 @@ def main():
             check("far: both 5000 km out; the host sees the joiner walk where the joiner is (world coordinates)",
                   mine and theirs and abs(mine[2] - far) < 50 and dist(mine, theirs) < 0.3 and horigin == jorigin,
                   f"{dist(mine, theirs):.3f} m apart, both at origin {horigin}")
+            pin_at = jb.value("beacon pin")   # a mod's own object, not shared: it must move with the origin itself
+            jorigin0 = jb.value("get /root/Main origin")
             jb.value(f"call /root/Main go_world [4.0, {far + 3000.0}]")
             jb.value("frames 30")
             jb.value("hold forward 1.0")
@@ -264,6 +266,10 @@ def main():
             check("far: the joiner 3 km further on, with another origin; the host still sees it where it is",
                   dist(mine, theirs) < 0.3 and horigin != jorigin,
                   f"{dist(mine, theirs):.3f} m apart; origins {horigin} and {jorigin}")
+            pins = jb.value("beacon pins")
+            check("far: a mod's own object (origin_shifted) stays at its place in the world when the origin moves",
+                  bool(pin_at) and bool(pins) and jorigin != jorigin0 and dist(pins[0], pin_at) < 0.001,
+                  f"{dist(pins[0], pin_at) if pins and pin_at else -1:.4f} m off; origin {jorigin0} -> {jorigin}")
             jb.value("beacon put #20ff60")
             mine_b = wait_for(lambda: [b for b in jb.value("beacon list") if b["colour"] == "#20ff60"], 10)
             seen_b = wait_for(lambda: [b for b in hb.value("beacon list") if b["colour"] == "#20ff60"], 10)

@@ -1,7 +1,9 @@
 extends RefCounted
 ## Beacon: a coloured light on a pole that every player sees (milestone L4's example of a shared mod object).
 ## B puts one down in front of you; N gives the nearest one the next colour (asking its owner if it isn't yours).
-## On the test bridge: `beacon put [colour]`, `beacon next`, `beacon list`.
+## On the test bridge: `beacon put [colour]`, `beacon next`, `beacon list`; `beacon pin` and `beacon pins`: a pin is
+## an object of this mod's own, on this machine only (not shared), that it moves itself when the game's origin moves
+## (loader.origin_shifted); `pins` gives their world positions.
 ## Started with `-- --revamp-test=l4` (or l4-mismatch) and `--revamp-results=PATH`, it runs the L4 test instead.
 
 const VERSION := "0.1.0"
@@ -9,6 +11,7 @@ const COLOURS := ["#ff3020", "#2060ff", "#20ff60", "#ffd020"]
 
 var keys: Node
 var loader: Node
+var pins: Array[Node3D] = []
 
 
 func register(the_loader: Node) -> void:
@@ -18,6 +21,7 @@ func register(the_loader: Node) -> void:
 
 
 func ready(_loader: Node) -> void:
+	loader.origin_shifted.connect(_on_origin_shifted)
 	keys = preload("keys.gd").new()
 	keys.loader = loader
 	keys.mod = self
@@ -41,7 +45,26 @@ func _bridge(args: String) -> Variant:
 			return loader.mp.objects("beacon").map(func(b: Node3D) -> Dictionary: return {
 				"name": String(b.name), "owner": b.get("owner_id"), "colour": b.get("state").get("colour", ""),
 				"position": [b.global_position.x, b.global_position.y, b.global_position.z]})
-	return "usage: beacon put [colour] | next | list"
+		"pin":
+			var me: Node3D = keys._local_player()
+			if me == null:
+				return false
+			var pin := Node3D.new()
+			pin.name = "BeaconPin%d" % pins.size()
+			loader.add_child(pin)
+			pin.global_position = me.global_position
+			pins.append(pin)
+			return Array(loader.world_of(pin.global_position))
+		"pins":
+			return pins.map(func(p: Node3D) -> Array: return Array(loader.world_of(p.global_position)))
+	return "usage: beacon put [colour] | next | list | pin | pins"
+
+
+## The game moved everything this machine shows by -delta: the loader moves shared objects, a mod its own.
+func _on_origin_shifted(delta: Vector3) -> void:
+	for p in pins:
+		if is_instance_valid(p):
+			p.global_position -= delta
 
 
 func _create(_state: Dictionary) -> Node3D:
