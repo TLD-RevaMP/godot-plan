@@ -12,6 +12,7 @@ var _place_at := Transform3D()
 var _place_frame := -1         # the physics frame place() was called on; -1 = nothing to place
 var _chunk := Vector2i.ZERO    # the terrain chunk Main files it under (see _track_chunk)
 var _in_chunk := false
+var _anchor := PackedFloat64Array()   # where it rests in the world (64-bit), while it rests; see refresh, shift_by
 
 ## Where it is in the world (64-bit), for its synchronizer instead of `position`: machines whose origins differ
 ## (see Main.shift) still agree on where it is.
@@ -124,6 +125,14 @@ func refresh() -> void:
 		collision_mask = layer
 	# Only a moving item it simulates needs watching: it may roll onto ground that isn't built.
 	set_physics_process(not freeze and not sleeping)
+	# At rest here (asleep, or frozen with no ground under it): keep where it is in the world in 64-bit. Its 32-bit
+	# position gets coarse once the origin has moved far from it (8 mm steps 100 km out), and it would come back with
+	# that error (the journey test: up to 6 cm); shift_by puts it back from this instead.
+	if mine and holder == 0 and (sleeping or freeze):
+		if _anchor.is_empty():
+			_anchor = main.world_of(global_position)
+	else:
+		_anchor = PackedFloat64Array()
 
 
 func _physics_process(_delta: float) -> void:
@@ -156,6 +165,7 @@ func carry_to(xf: Transform3D) -> void:
 ## Puts the item somewhere, at rest (loading a save).
 func place(xf: Transform3D) -> void:
 	global_transform = xf
+	_anchor = PackedFloat64Array()
 	# Put somewhere new, it must work out again whether it simulates (frozen for lack of ground where it was, it
 	# would hang in the air where it is put: found by the journey test), and wake up so it falls if it should.
 	sleeping = false
@@ -176,9 +186,12 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	_place_frame = -1
 
 
-## The origin moved (Main.shift): move with the world, keeping how it moves.
+## The origin moved (Main.shift): move with the world, keeping how it moves; at rest, from where it is in the world.
 func shift_by(delta: Vector3) -> void:
-	global_position -= delta
+	if _anchor.size() == 3:
+		global_position = main.local_of(_anchor[0], _anchor[1], _anchor[2])
+	else:
+		global_position -= delta
 	force_update_transform()
 	_place_at.origin -= delta
 

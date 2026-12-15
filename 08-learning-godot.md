@@ -150,6 +150,30 @@ The order of the rest can change once we know the language.
 - Track 1 and Track 2 are done on the practice games; Track 3's tools (bridge, bench, bug reports, catalog) are
   in place. What is left are the "Not checked" lists in the notes, and the real game.
 
+### The next phase (from 2026-12-15)
+
+The parts of a game like The Long Drive, built further on the practice game:
+
+- **A car with an engine: done (2026-12-15).** Torque curve, automatic clutch, five gears and reverse, open
+  differential, on the own wheels. 0 to 100 km/h in 13.7 s, 155 km/h, engine braking, hill starts; all checks on both
+  physics engines, and L1, L2 and L2b pass with it. Godot's default linear damping is a hidden 2 kN of drag on a car.
+  `practice/tools/drivetrain.py`. Details: [notes/a-car-with-an-engine.md](notes/a-car-with-an-engine.md).
+- **100 km of streaming terrain and a moving origin: done, one item open (2026-12-15).** Flying 100 km at 300 m/s:
+  48 shifts, ground always there, node and object counts flat. Two bugs fixed: an item placed somewhere new stayed
+  frozen; items at rest far from the origin lost precision, so they now keep their world position in 64-bit. Cars
+  far away park frozen, which halves the chunks kept. One item still comes back 6 cm off for a reason not found.
+  `practice/tools/journey.py`. Details: [notes/a-long-journey.md](notes/a-long-journey.md).
+- **Car and player sync under lag and loss: done (2026-12-15), headless on one machine.** Through a delaying,
+  dropping proxy: as before, copies stand still in 18 % of frames at 30 ± 10 ms jitter and half of them on a bad
+  connection. Shown 100 ms in the past between the owner's states, they never stand still and stay within 1 to 2 cm
+  of the owner's path; 20 sends a second instead of every frame cuts the host's upload from 31 to 9 KB/s.
+  `practice/tools/netsync.py`. Details: [notes/smoothing-other-players.md](notes/smoothing-other-players.md).
+- **Saving a world of 10,000 items: done (2026-12-15).** Save version 2 (every item; version 1 still loads), JSON,
+  binary or zstd (1.2 MB, 0.74 MB, 0.25 MB), on a worker thread, and loading nearest first within a time budget.
+  Everything comes back exactly, even 5000 km out. Saving costs 33 ms of gathering on the main thread; loading
+  costs about 28 µs an item. `practice/tools/saveload.py`. Details:
+  [notes/saving-a-big-world.md](notes/saving-a-big-world.md).
+
 ## Where it runs
 
 Editing and building can happen anywhere. The practice game's test runs go on the test bench, like every game

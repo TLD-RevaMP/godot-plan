@@ -79,7 +79,8 @@ The first runs found two things worth knowing:
 
 ## Not checked
 
-- Every other check (L1 to L6) with the drivetrain on (`physicscheck.py --wheels engine`): not run yet.
+- L3 to L6 with the drivetrain on. L1 (alone, host and joiner), L2 and L2b pass with it on Jolt
+  (`physicscheck.py --physics jolt --wheels engine --checks l1,l2,l2b`, run `physics-jolt-engine-20261215-102232`).
 - A manual gearbox driven by a player; a real clutch pedal; stalling.
 - A limited-slip or locked differential, four-wheel drive.
 - Two players: the joiner's copy of a car with a drivetrain (later, with the two-player tests).

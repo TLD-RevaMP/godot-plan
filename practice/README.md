@@ -111,6 +111,20 @@ runs every check headless and prints one line per check:
   `python3 practice/tools/pckls.py GAME.pck` lists a pack. For the C# game,
   `dotnet run --project practice-cs/tools/asmlist -- Game.dll Game.pdb` lists what its assembly shows.
 
+- A car with an engine (`scripts/drivetrain.gd`: torque curve, automatic clutch, five gears and reverse, open
+  differential; settings `practice/car/wheels="own"` and `practice/car/drivetrain="engine"`, or `--wheels engine` in
+  the tools): `python3 practice/tools/drivetrain.py` (`-- --test=drivetrain`). R and Q change gear by hand.
+- A long journey: `python3 practice/tools/journey.py [--km 100 --speed 300]` flies the player down the road with the
+  terrain streaming and the origin moving all the way, then uses the car and an item out there and jumps back
+  (`-- --test=journey`). The car parks frozen further than `practice/world/park_far` from the origin.
+- Other machines' copies under lag and loss: `python3 practice/tools/netsync.py` runs a host and a joiner through a
+  delaying, dropping UDP proxy and compares each copy with its owner (`-- --test=netsync`). Settings
+  `practice/net/smoothing`, `practice/net/delay_ms`, `practice/net/send_hz` (`scripts/net_smooth.gd`).
+- Saving a big world: `python3 practice/tools/saveload.py [--items 10000]` (`-- --test=saveload --crowd=N`). Saves
+  are version 2 (every item with its kind and whether it rests; version 1 still loads), as JSON, binary or zstd
+  (`practice/save/format`), on the main thread or a worker (`Main.save_game_in_background`); loads all at once or
+  nearest first within a time budget (`practice/save/load_budget_usec`).
+
 What we found: [../notes/modding-an-exported-godot-game.md](../notes/modding-an-exported-godot-game.md) and
 [../notes/hooks-on-a-token-build.md](../notes/hooks-on-a-token-build.md) and
 [../notes/mod-multiplayer-on-godot.md](../notes/mod-multiplayer-on-godot.md) and
@@ -120,4 +134,8 @@ What we found: [../notes/modding-an-exported-godot-game.md](../notes/modding-an-
 [../notes/terrain-on-threads.md](../notes/terrain-on-threads.md) and
 [../notes/far-from-the-origin.md](../notes/far-from-the-origin.md) and
 [../notes/profiling-godot.md](../notes/profiling-godot.md) and
-[../notes/what-a-godot-game-ships.md](../notes/what-a-godot-game-ships.md).
+[../notes/what-a-godot-game-ships.md](../notes/what-a-godot-game-ships.md) and
+[../notes/a-car-with-an-engine.md](../notes/a-car-with-an-engine.md) and
+[../notes/a-long-journey.md](../notes/a-long-journey.md) and
+[../notes/smoothing-other-players.md](../notes/smoothing-other-players.md) and
+[../notes/saving-a-big-world.md](../notes/saving-a-big-world.md).
