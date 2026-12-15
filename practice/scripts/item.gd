@@ -11,6 +11,24 @@ var main: Main
 var _place_at := Transform3D()
 var _place_frame := -1         # the physics frame place() was called on; -1 = nothing to place
 
+## Where it is in the world (64-bit), for its synchronizer instead of `position`: machines whose origins differ
+## (see Main.shift) still agree on where it is.
+var net_at: PackedFloat64Array:
+	get:
+		var m := _main()
+		return m.world_of(position) if m else PackedFloat64Array([position.x, position.y, position.z])
+	set(value):
+		var m := _main()
+		if m and value.size() == 3:
+			position = m.local_of(value[0], value[1], value[2])
+
+
+# A spawned copy's synchronizer can set net_at before _ready has found Main.
+func _main() -> Main:
+	if main == null and is_inside_tree():
+		main = get_node_or_null("/root/Main") as Main
+	return main
+
 
 func _ready() -> void:
 	main = get_node("/root/Main") as Main
@@ -62,7 +80,7 @@ func _ready() -> void:
 	var sync := MultiplayerSynchronizer.new()
 	sync.name = "Sync"
 	var cfg := SceneReplicationConfig.new()
-	for prop in [".:position", ".:rotation"]:
+	for prop in [".:net_at", ".:rotation"]:
 		cfg.add_property(prop)
 		cfg.property_set_replication_mode(prop, SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
 	sync.replication_config = cfg
@@ -105,6 +123,13 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		state.linear_velocity = Vector3.ZERO
 		state.angular_velocity = Vector3.ZERO
 	_place_frame = -1
+
+
+## The origin moved (Main.shift): move with the world, keeping how it moves.
+func shift_by(delta: Vector3) -> void:
+	global_position -= delta
+	force_update_transform()
+	_place_at.origin -= delta
 
 
 ## Called on every machine when the host changes who holds it (see Main.set_holder).

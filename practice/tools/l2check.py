@@ -28,13 +28,18 @@ def run_game(args, name, exe, game_args, log_path):
     cmd = [exe, "--headless", "--", *game_args]
     if args.admit:
         cmd = [*shlex.split(args.admit), name, "--", *cmd]
-    with open(log_path, "w") as log:
-        p = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, cwd=os.path.dirname(exe))
-        try:
-            return p.wait(timeout=300)
-        except subprocess.TimeoutExpired:
-            p.terminate()
-            return p.wait(timeout=30)
+    for attempt in range(30):
+        with open(log_path, "w") as log:
+            p = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, cwd=os.path.dirname(exe))
+            try:
+                code = p.wait(timeout=300)
+            except subprocess.TimeoutExpired:
+                p.terminate()
+                code = p.wait(timeout=30)
+        if code != 75:   # tld-admit's "not now": try again
+            return code
+        time.sleep(20)
+    return code
 
 
 def read(path):

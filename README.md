@@ -20,8 +20,9 @@ marked as guesses. Nothing here speaks for the developer.
   under Proton; (L4) mods share their own objects over the game's own multiplayer, and players whose mods differ
   are refused at join; (L5) RevaMP's bug report bundle and a catalog mod browser work on the practice game;
   (L6) our test scripts drive the game through RevaMP's test bridge; and every check passes on both of Godot's
-  physics engines, also with car wheels of the game's own in the style of Unity's WheelCollider; and the terrain
-  is built on worker threads with levels of detail.
+  physics engines, also with car wheels of the game's own in the style of Unity's WheelCollider; the terrain
+  is built on worker threads with levels of detail; and the game stays precise 5000 km out with a floating origin,
+  in multiplayer and for mods.
 - **RevaMP for the Unity beta carries on** until the Godot version is out. After that, full focus on Godot.
 
 ## Read in this order

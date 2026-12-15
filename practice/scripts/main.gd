@@ -5,10 +5,24 @@ extends Node3D
 ##
 ## Multiplayer in short: the host runs the world. Each player moves their own body. Whoever drives the car or carries
 ## an item simulates it and sends its position (Godot's MultiplayerSynchronizer); the host decides who that is.
+##
+## A floating origin. Vector3 holds 32-bit floats, which 5000 km down the road only step by half a metre. So each
+## machine keeps its world near its own origin: when its player is SHIFT_CHUNKS chunks out, everything moves back by
+## whole chunks, and `origin` (in chunks) says where this machine's origin lies in the world. World coordinates are
+## 64-bit floats (GDScript's float): local + origin * CHUNK. Every position that leaves this machine (synchronizers,
+## RPCs, saves) goes in world coordinates, so machines with different origins agree.
 
 const PlayerScene := preload("res://scenes/player.tscn")
 const ITEM_COUNT := 6
 const SAVE_VERSION := 1
+const SHIFT_CHUNKS := 32      # the player this many chunks (2048 m) from the origin: shift
+
+signal origin_shifted(delta: Vector3)   # everything moved by -delta (local metres)
+
+var origin := Vector2i.ZERO   # this machine's origin in the world, in chunks (x, z)
+## Project setting practice/world/floating_origin (default on): off, the origin never moves (to measure a game
+## without it, or a double-precision build on its own).
+var floating_origin: bool = ProjectSettings.get_setting("practice/world/floating_origin", true)
 
 var terrain: Terrain
 var car: Car
@@ -30,6 +44,7 @@ func _ready() -> void:
 	car = Car.new()
 	car.name = "Car"
 	car.position = car_pos
+	car.add_to_group("shifts")
 	add_child(car)
 
 	items = Node3D.new()
@@ -42,6 +57,7 @@ func _ready() -> void:
 		var x := -7.0 - (i % 2) * 1.5
 		var z := 8.0 + i * 2.0
 		it.position = Vector3(x, terrain.height_at(x, z) + 0.6, z)
+		it.add_to_group("shifts")
 		items.add_child(it)
 
 	players = Node3D.new()
@@ -150,13 +166,13 @@ func _on_peer_connected(id: int) -> void:
 	for obj in get_tree().get_nodes_in_group("shared"):
 		var h: int = obj.get("holder")
 		if h != 0:
-			set_holder.rpc_id(id, obj.get_path(), h, obj.global_transform, Vector3.ZERO, Vector3.ZERO)
+			set_holder.rpc_id(id, obj.get_path(), h, world_xf(obj.global_transform), Vector3.ZERO, Vector3.ZERO)
 
 
 func _on_peer_disconnected(id: int) -> void:
 	for obj in get_tree().get_nodes_in_group("shared"):
 		if obj.get("holder") == id:
-			set_holder.rpc(obj.get_path(), 0, obj.global_transform, Vector3.ZERO, Vector3.ZERO)
+			set_holder.rpc(obj.get_path(), 0, world_xf(obj.global_transform), Vector3.ZERO, Vector3.ZERO)
 	var p := players.get_node_or_null(str(id))
 	if p:
 		p.queue_free()
@@ -175,12 +191,13 @@ func request_take(path: NodePath) -> void:
 	var obj := get_node_or_null(path) as Node3D
 	if obj == null or not obj.is_in_group("shared") or obj.get("holder") != 0:
 		return
-	set_holder.rpc(path, who, obj.global_transform, Vector3.ZERO, Vector3.ZERO)
+	set_holder.rpc(path, who, world_xf(obj.global_transform), Vector3.ZERO, Vector3.ZERO)
 
 
-## The holder lets go, with where the thing is and how it moves, so the host carries on from there.
+## The holder lets go, with where the thing is (world coordinates, see world_xf) and how it moves, so the host
+## carries on from there.
 @rpc("any_peer", "call_local", "reliable")
-func request_release(path: NodePath, xf: Transform3D, lin: Vector3, ang: Vector3) -> void:
+func request_release(path: NodePath, xf: Array, lin: Vector3, ang: Vector3) -> void:
 	if not multiplayer.is_server():
 		return
 	var who := multiplayer.get_remote_sender_id()
@@ -192,16 +209,17 @@ func request_release(path: NodePath, xf: Transform3D, lin: Vector3, ang: Vector3
 	set_holder.rpc(path, 0, xf, lin, ang)
 
 
-## The host's word, on every machine: `who` holds it now (0 = nobody: the host simulates it).
+## The host's word, on every machine: `who` holds it now (0 = nobody: the host simulates it). `xf` is in world
+## coordinates (see world_xf).
 @rpc("authority", "call_local", "reliable")
-func set_holder(path: NodePath, who: int, xf: Transform3D, lin: Vector3, ang: Vector3) -> void:
+func set_holder(path: NodePath, who: int, xf: Array, lin: Vector3, ang: Vector3) -> void:
 	var obj := get_node_or_null(path)
 	if obj == null:
 		return
 	obj.set("holder", who)
 	obj.set_multiplayer_authority(who if who != 0 else 1)
 	if who == 0:
-		obj.call("released", xf, lin, ang)
+		obj.call("released", local_xf(xf), lin, ang)
 
 
 # --- saving and loading (the host's world) ------------------------------------------------------------------------
@@ -213,14 +231,14 @@ func save_game(path: String) -> bool:
 	var data := {
 		"version": SAVE_VERSION,
 		"seed": Game.world_seed,
-		"car": _xf_to_array(car.global_transform),
+		"car": world_xf(car.global_transform),
 		"items": {},
 	}
 	for it in items.get_children():
-		data["items"][it.name] = _xf_to_array((it as Node3D).global_transform)
+		data["items"][it.name] = world_xf((it as Node3D).global_transform)
 	var me := local_player()
 	if me and me.driving == null:
-		data["player"] = _xf_to_array(me.global_transform)
+		data["player"] = world_xf(me.global_transform)
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		say("Could not save: %s" % error_string(FileAccess.get_open_error()))
@@ -245,23 +263,99 @@ func load_game(path: String) -> bool:
 	# Take everything back first: whoever drives or carries lets go.
 	for obj in get_tree().get_nodes_in_group("shared"):
 		if obj.get("holder") != 0:
-			set_holder.rpc(obj.get_path(), 0, obj.global_transform, Vector3.ZERO, Vector3.ZERO)
-	var car_xf := _array_to_xf(data["car"])
+			set_holder.rpc(obj.get_path(), 0, world_xf(obj.global_transform), Vector3.ZERO, Vector3.ZERO)
+	# Saves hold world coordinates: move this machine's origin to where the player (or the car) will be first.
+	var focus: Array = data["player"] if data.has("player") else data["car"]
+	recentre(float(focus[0]), float(focus[2]))
+	var car_xf := local_xf(data["car"])
 	terrain.ensure_around(car_xf.origin)
 	car.place(car_xf)
 	for item_name: String in data["items"]:
 		var it := items.get_node_or_null(item_name) as Item
 		if it:
-			var xf := _array_to_xf(data["items"][item_name])
+			var xf := local_xf(data["items"][item_name])
 			terrain.ensure_around(xf.origin)
 			it.place(xf)
 	var me := local_player()
 	if me and data.has("player") and me.driving == null:
-		var pxf := _array_to_xf(data["player"])
+		var pxf := local_xf(data["player"])
 		terrain.ensure_around(pxf.origin)
 		me.teleport(pxf.origin, pxf.basis.get_euler().y)
 	say("Loaded")
 	return true
+
+
+# --- the floating origin ---------------------------------------------------------------------------------------
+
+## This machine's position for a point of the world (world coordinates in 64-bit floats; Vector3 has only 32).
+func local_of(wx: float, wy: float, wz: float) -> Vector3:
+	return Vector3(wx - origin.x * float(Terrain.CHUNK), wy, wz - origin.y * float(Terrain.CHUNK))
+
+
+## The world's coordinates (64-bit) of a point on this machine.
+func world_of(p: Vector3) -> PackedFloat64Array:
+	return PackedFloat64Array([p.x + origin.x * float(Terrain.CHUNK), p.y, p.z + origin.y * float(Terrain.CHUNK)])
+
+
+## A transform as [x, y, z, qx, qy, qz, qw], its position in world coordinates: for saves and the network.
+func world_xf(xf: Transform3D) -> Array:
+	var a := _xf_to_array(xf)
+	a[0] = float(a[0]) + origin.x * float(Terrain.CHUNK)
+	a[2] = float(a[2]) + origin.y * float(Terrain.CHUNK)
+	return a
+
+
+## The other way: a world transform array as a transform on this machine.
+func local_xf(a: Array) -> Transform3D:
+	var xf := _array_to_xf(a)
+	xf.origin = local_of(float(a[0]), float(a[1]), float(a[2]))
+	return xf
+
+
+func _physics_process(_delta: float) -> void:
+	var me := local_player()
+	if me == null or not floating_origin:
+		return
+	var c := Vector2i(floori(me.global_position.x / Terrain.CHUNK), floori(me.global_position.z / Terrain.CHUNK))
+	if absi(c.x) >= SHIFT_CHUNKS or absi(c.y) >= SHIFT_CHUNKS:
+		shift(c)
+
+
+## Moves this machine's origin by whole chunks: everything in the world moves back by that much.
+func shift(by: Vector2i) -> void:
+	if by == Vector2i.ZERO:
+		return
+	origin += by
+	var delta := Vector3(by.x * Terrain.CHUNK, 0, by.y * Terrain.CHUNK)
+	for n in get_tree().get_nodes_in_group("shifts"):
+		if n.has_method("shift_by"):
+			n.call("shift_by", delta)
+		else:
+			(n as Node3D).global_position -= delta
+	terrain.shift_by(delta)
+	print("[practice] origin moved to chunk %s (%.0f, %.0f m)" % [origin, origin.x * float(Terrain.CHUNK), origin.y * float(Terrain.CHUNK)])
+	origin_shifted.emit(delta)
+
+
+## Before putting things at a world point (a teleport, a load): if it lies past the shift line from this machine's
+## origin, the origin moves to its chunk first, so nothing is placed at a far, coarse position. A point closer than
+## that changes nothing (moving the origin for it would move everything for no reason).
+func recentre(wx: float, wz: float) -> void:
+	if not floating_origin:
+		return
+	var c := Vector2i(floori(wx / Terrain.CHUNK), floori(wz / Terrain.CHUNK)) - origin
+	if absi(c.x) >= SHIFT_CHUNKS or absi(c.y) >= SHIFT_CHUNKS:
+		shift(c)
+
+
+## Puts the local player on the ground at a point of the world (the bridge and tests use it).
+func go_world(wx: float, wz: float) -> void:
+	recentre(wx, wz)
+	var p := local_of(wx, terrain.world_height(wx, wz) + 0.2, wz)
+	terrain.ensure_around(p)
+	var me := local_player()
+	if me:
+		me.teleport(p)
 
 
 static func _xf_to_array(xf: Transform3D) -> Array:

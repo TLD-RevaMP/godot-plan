@@ -95,10 +95,16 @@ runs every check headless and prints one line per check:
   practice/tools/terraincheck.py` flies a probe along the road and jumps it 5 km (`-- --test=terrain`); `-- --single
   --test=terrainshot --results=PATH` (with a display) takes three pictures of the ground.
 
+- The floating origin (`Main.shift`, setting `practice/world/floating_origin`): `python3 practice/tools/farcheck.py`
+  measures the game from 20 m to 5000 km down the road (`-- --test=far`); `--origin off` without it.
+  `physicscheck.py --template PATH` runs the checks on a custom export template (a double-precision build, with
+  `GODOT` set to the matching editor).
+
 What we found: [../notes/modding-an-exported-godot-game.md](../notes/modding-an-exported-godot-game.md) and
 [../notes/hooks-on-a-token-build.md](../notes/hooks-on-a-token-build.md) and
 [../notes/mod-multiplayer-on-godot.md](../notes/mod-multiplayer-on-godot.md) and
 [../notes/bug-reports-and-catalog-on-godot.md](../notes/bug-reports-and-catalog-on-godot.md) and
 [../notes/test-bridge-on-godot.md](../notes/test-bridge-on-godot.md) and
 [../notes/physics-engines-and-own-wheels.md](../notes/physics-engines-and-own-wheels.md) and
-[../notes/terrain-on-threads.md](../notes/terrain-on-threads.md).
+[../notes/terrain-on-threads.md](../notes/terrain-on-threads.md) and
+[../notes/far-from-the-origin.md](../notes/far-from-the-origin.md).

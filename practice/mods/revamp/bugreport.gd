@@ -236,6 +236,7 @@ func _report_md(note: String) -> String:
 		"| Game | %s %s |" % [ProjectSettings.get_setting("application/config/name"), ProjectSettings.get_setting("application/config/version")],
 		"| Godot | %s |" % info["string"],
 		"| Physics | %s |" % ProjectSettings.get_setting("physics/3d/physics_engine"),
+		"| Precision | %s |" % ("double" if OS.has_feature("double") else "single"),
 		"| RevaMP | %s |" % loader.VERSION,
 		"| System | %s |" % OS.get_name(),
 		"| Role | %s |" % role,

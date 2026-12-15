@@ -32,7 +32,7 @@ CHECKS = {  # name: (project, script, extra arguments)
 }
 
 
-def copy_project(src, dest, engine, wheels="vehicle"):
+def copy_project(src, dest, engine, wheels="vehicle", origin=True, template=""):
     if os.path.exists(dest):
         shutil.rmtree(dest)
     shutil.copytree(src, dest, ignore=shutil.ignore_patterns(".godot", "build", "bin", "obj", "__pycache__"))
@@ -44,20 +44,32 @@ def copy_project(src, dest, engine, wheels="vehicle"):
         text += "\n[physics]\n"
     text = text.replace("[physics]\n", f'[physics]\n\n3d/physics_engine="{ENGINES[engine]}"\n', 1)
     text = re.sub(r'(?ms)^\[practice\]\n.*?(?=^\[|\Z)', "", text)
-    text += f'\n[practice]\n\ncar/wheels="{wheels}"\n'
+    text += f'\n[practice]\n\ncar/wheels="{wheels}"\nworld/floating_origin={"true" if origin else "false"}\n'
     with open(path, "w") as f:
         f.write(text)
+    if template:   # a custom release template (a double-precision build) for the exporting checks
+        presets = os.path.join(dest, "export_presets.cfg")
+        if os.path.exists(presets):
+            with open(presets) as f:
+                p = f.read()
+            p = p.replace('custom_template/release=""', f'custom_template/release="{template}"')
+            with open(presets, "w") as f:
+                f.write(p)
 
 
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--physics", choices=sorted(ENGINES), required=True)
     p.add_argument("--wheels", choices=["vehicle", "own"], default="vehicle")
+    p.add_argument("--origin", choices=["on", "off"], default="on", help="the floating origin")
+    p.add_argument("--template", default="", help="a custom release template, e.g. a double-precision build "
+                   "(set GODOT to the matching editor)")
     p.add_argument("--checks", default=",".join(CHECKS))
     p.add_argument("--admit", default=os.environ.get("ADMIT", ""))
     args = p.parse_args()
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    base = os.path.join(PRACTICE, "build", f"physics-{args.physics}-{args.wheels}-{stamp}")
+    base = os.path.join(PRACTICE, "build", f"physics-{args.physics}-{args.wheels}{'' if args.origin == 'on' else '-noorigin'}"
+                        f"{'-template' if args.template else ''}-{stamp}")
     os.makedirs(base)
     copies = {}
     summary = []
@@ -65,7 +77,7 @@ def main():
         project, script, extra = CHECKS[name]
         if project not in copies:
             copies[project] = os.path.join(base, os.path.basename(project))
-            copy_project(project, copies[project], args.physics, args.wheels)
+            copy_project(project, copies[project], args.physics, args.wheels, args.origin == "on", args.template)
             if project == PRACTICE:   # l1 runs the project itself: it needs the class cache
                 subprocess.run([os.environ.get("GODOT", "godot"), "--headless", "--path", copies[project], "--import"],
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=300)
@@ -73,7 +85,8 @@ def main():
         cmd = [sys.executable, "-u", tool, "--project", copies[project], "--out", os.path.join(base, name)]
         if args.admit:
             cmd += ["--admit", args.admit]
-        print(f"== {name} ({args.physics}, {args.wheels} wheels)", flush=True)
+        print(f"== {name} ({args.physics}, {args.wheels} wheels, origin {args.origin}"
+              f"{', template ' + os.path.basename(args.template) if args.template else ''})", flush=True)
         code = subprocess.run(cmd + extra).returncode
         summary.append((name, code))
     print()

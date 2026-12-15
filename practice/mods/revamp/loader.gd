@@ -47,6 +47,11 @@ var bugs: Node            # the bug report bundle (bugreport.gd)
 var catalog: Node         # installing mods from the catalog (catalog.gd)
 var bridge: Node          # the test bridge (bridge.gd), listening only with --revamp-bridge=PORT
 var bridge_commands := {} # mods' own bridge commands: name -> Callable(args: String) -> Variant
+var game_main: Node       # the game's world node with its floating origin, if it has one (see _find_origin)
+
+## The game's origin moved: everything this machine shows moved by -delta. The loader moves shared objects itself;
+## a mod with objects of its own in the world moves them here.
+signal origin_shifted(delta: Vector3)
 
 
 func _init() -> void:
@@ -129,6 +134,7 @@ func _ready() -> void:
 
 
 func _mods_ready() -> void:
+	_find_origin()
 	for mod in mods:
 		if mod.has_method("ready"):
 			mod.ready(self)
@@ -149,6 +155,33 @@ func add_report_part(file_name: String, make: Callable) -> void:
 ## For mods: a command of their own on the test bridge. run(args: String) -> Variant may await.
 func add_bridge_command(command: String, run: Callable) -> void:
 	bridge_commands[command] = run
+
+
+## For mods: the world's coordinates (64-bit) of a point on this machine. Send these to other machines, never
+## local positions: with a floating origin, each machine's local positions differ.
+func world_of(p: Vector3) -> PackedFloat64Array:
+	if game_main:
+		return game_main.call("world_of", p)
+	return PackedFloat64Array([p.x, p.y, p.z])
+
+
+## For mods: where a point of the world is on this machine.
+func local_of(w: PackedFloat64Array) -> Vector3:
+	if game_main:
+		return game_main.call("local_of", w[0], w[1], w[2])
+	return Vector3(w[0], w[1], w[2])
+
+
+## The one place that knows how this game keeps its origin. The practice game's /root/Main has world_of, local_of
+## and an origin_shifted signal; for another game this is what changes (its origin variable, the method that moves
+## the world).
+func _find_origin() -> void:
+	var m := get_node_or_null("/root/Main")
+	if m and m.has_method("world_of") and m.has_method("local_of") and m.has_signal("origin_shifted"):
+		game_main = m
+		m.connect("origin_shifted", func(delta: Vector3) -> void:
+			mp.shift_by(delta)
+			origin_shifted.emit(delta))
 
 
 ## Writes a bug report bundle now and returns its path.

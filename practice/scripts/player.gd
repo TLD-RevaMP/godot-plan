@@ -37,7 +37,7 @@ func _init() -> void:
 	var sync := MultiplayerSynchronizer.new()
 	sync.name = "Sync"
 	var cfg := SceneReplicationConfig.new()
-	for prop in [".:position", ".:rotation", "Head:rotation", ".:in_car"]:
+	for prop in [".:net_at", ".:rotation", "Head:rotation", ".:in_car"]:
 		cfg.add_property(prop)
 		cfg.property_set_replication_mode(prop, SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
 	sync.replication_config = cfg
@@ -51,6 +51,7 @@ func _enter_tree() -> void:
 func _ready() -> void:
 	main = get_node("/root/Main") as Main
 	add_to_group("terrain_centre")
+	add_to_group("shifts")
 	shape = CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.35
@@ -134,7 +135,7 @@ func _physics_process(delta: float) -> void:
 func use() -> void:
 	if driving:
 		var car := driving
-		main.request_release.rpc_id(1, car.get_path(), car.global_transform, car.linear_velocity, car.angular_velocity)
+		main.request_release.rpc_id(1, car.get_path(), main.world_xf(car.global_transform), car.linear_velocity, car.angular_velocity)
 		_leave_car()
 		return
 	var car := main.car
@@ -165,7 +166,7 @@ func drop() -> void:
 	var item := held
 	held = null
 	remove_collision_exception_with(item)
-	main.request_release.rpc_id(1, item.get_path(), item.global_transform, velocity, Vector3.ZERO)
+	main.request_release.rpc_id(1, item.get_path(), main.world_xf(item.global_transform), velocity, Vector3.ZERO)
 
 
 func looked_at_item() -> Item:
@@ -218,10 +219,47 @@ func _leave_car() -> void:
 	teleport(car.exit_point(), car.global_rotation.y + PI)
 
 
+## Where it is in the world (64-bit), for its synchronizer instead of `position`: machines whose origins differ
+## (see Main.shift) still agree on where it is.
+var net_at: PackedFloat64Array:
+	get:
+		var m := _main()
+		return m.world_of(position) if m else PackedFloat64Array([position.x, position.y, position.z])
+	set(value):
+		var m := _main()
+		if m and value.size() == 3:
+			position = m.local_of(value[0], value[1], value[2])
+
+
+# A spawned copy's synchronizer can set net_at before _ready has found Main.
+func _main() -> Main:
+	if main == null and is_inside_tree():
+		main = get_node_or_null("/root/Main") as Main
+	return main
+
+
+## The origin moved (Main.shift). This machine's own player jumps like a teleport (its capsule off for two frames, or
+## the jump would hit whatever it touches), but keeps its speed; another player's copy only moves.
+func shift_by(delta: Vector3) -> void:
+	if not is_multiplayer_authority():
+		position -= delta
+		return
+	shape.disabled = true
+	global_position -= delta
+	force_update_transform()
+	_teleports += 1
+	var mine := _teleports
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if mine == _teleports and driving == null:   # also ends a teleport this one cut short
+		shape.disabled = false
+
+
 ## Moves the player without walking there (getting out of the car, loading, tests).
 ## A CharacterBody3D is a kinematic body: moved by setting its position, the physics server gives it the speed of that
 ## jump for one step and hits whatever it touches with it. Seen: a car thrown at 12,700 m/s by a 215 m teleport. So the
 ## capsule is off for the jump, and on again two physics frames later, when the server has the new position.
+## (The origin moving does the same, through shift_by, but keeps how the player moves.)
 func teleport(p: Vector3, yaw: float = NAN) -> void:
 	shape.disabled = true
 	global_position = p

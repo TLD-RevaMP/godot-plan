@@ -11,6 +11,10 @@ extends Node3D
 ## Levels of detail: near a centre the mesh has a height every metre, further out every 2, 4 and 8 m. Collision is
 ## always every metre and only near a centre. Each mesh has a skirt, a strip hanging down from its edges, which hides
 ## the cracks where two levels meet.
+##
+## Chunks are keyed by where they are in the world (world chunks); their nodes sit where they are on this machine,
+## relative to its floating origin (see Main.shift). Heights come from world coordinates, which on the 1 m grid are
+## whole numbers that 32-bit floats hold exactly up to 16,777 km; between grid points height_at interpolates.
 
 const CHUNK := 64            # metres per side
 const STEPS := [1, 2, 4, 8]  # metres between heights, per level of detail
@@ -33,6 +37,10 @@ var road_material := StandardMaterial3D.new()
 var line_material := StandardMaterial3D.new()
 var frame_usec := 0          # main-thread time the terrain took this frame (building included), for tests
 var built := 0               # chunks built (or rebuilt at another level) so far
+var origin := Vector2i.ZERO  # this machine's origin in world chunks (Main.origin)
+## A double-precision build (precision=double) takes HeightMapShape3D.map_data as a PackedFloat64Array, not a
+## PackedFloat32Array: properties of Godot's real_t change type with the build.
+var _double := OS.has_feature("double")
 
 var _jobs := {}              # Vector2i -> {"task": int, "level": int, "collide": bool}: jobs running
 var _done := {}              # Vector2i -> a job's result; written by workers, so behind _lock
@@ -61,14 +69,35 @@ static func _setup_noise(ground: FastNoiseLite, road: FastNoiseLite, seed_value:
 	road.fractal_octaves = 1
 
 
-## The road's height at a distance along it.
+## The road's height at a distance along it (this machine's z).
 func road_height(z: float) -> float:
-	return road_noise.get_noise_1d(z) * ROAD_AMPLITUDE
+	return world_road_height(z + origin.y * float(CHUNK))
 
 
-## The ground's height anywhere. Every machine gets the same number for the same seed.
+## The road's height at a world z: between whole metres, interpolated, so it stays exact far out.
+func world_road_height(wz: float) -> float:
+	var z0 := floorf(wz)
+	var f := wz - z0
+	return lerpf(road_noise.get_noise_1d(z0), road_noise.get_noise_1d(z0 + 1.0), f) * ROAD_AMPLITUDE
+
+
+## The ground's height anywhere on this machine. Every machine gets the same number for the same world point.
 func height_at(x: float, z: float) -> float:
-	return _height(noise, road_noise, x, z)
+	return world_height(x + origin.x * float(CHUNK), z + origin.y * float(CHUNK))
+
+
+## The ground's height at a world point: from the four whole-metre points around it (the collision's grid), so a
+## fraction of a metre isn't lost 5000 km out, where a 32-bit float only steps by half a metre.
+func world_height(wx: float, wz: float) -> float:
+	var x0 := floorf(wx)
+	var z0 := floorf(wz)
+	var fx := wx - x0
+	var fz := wz - z0
+	var a := _height(noise, road_noise, x0, z0)
+	var b := _height(noise, road_noise, x0 + 1.0, z0)
+	var c := _height(noise, road_noise, x0, z0 + 1.0)
+	var d := _height(noise, road_noise, x0 + 1.0, z0 + 1.0)
+	return lerpf(lerpf(a, b, fx), lerpf(c, d, fx), fz)
 
 
 ## The same, with given noise objects: each job has its own, so no thread shares a resource with another.
@@ -83,8 +112,16 @@ static func _height(ground_noise: FastNoiseLite, road_noise_: FastNoiseLite, x: 
 	return lerpf(road, ground, t)
 
 
+## The world chunk a point on this machine lies in.
 func chunk_of(p: Vector3) -> Vector2i:
-	return Vector2i(floori(p.x / CHUNK), floori(p.z / CHUNK))
+	return Vector2i(floori(p.x / CHUNK), floori(p.z / CHUNK)) + origin
+
+
+## The origin moved (Main.shift): every chunk's node moves with the world; the chunks themselves stay.
+func shift_by(delta: Vector3) -> void:
+	origin += Vector2i(roundi(delta.x / CHUNK), roundi(delta.z / CHUNK))
+	for k: Vector2i in chunks:
+		(chunks[k]["node"] as Node3D).position -= delta
 
 
 ## Whether the ground under this point is built with collision on this machine.
@@ -248,8 +285,8 @@ func _job(k: Vector2i, level: int, collide: bool, seed_value: int) -> void:
 	var oz := k.y * CHUNK
 	var result := {"level": level, "collide": collide}
 
-	# Collision: a height every metre.
-	var fine := PackedFloat32Array()
+	# Collision: a height every metre, in the array type this build's HeightMapShape3D takes.
+	var fine: Variant = PackedFloat64Array() if _double else PackedFloat32Array()
 	if collide:
 		fine.resize((CHUNK + 1) * (CHUNK + 1))
 		for j in CHUNK + 1:
@@ -382,7 +419,7 @@ func _commit(k: Vector2i, r: Dictionary) -> void:
 	mesh.surface_set_material(0, ground_material)
 
 	var node := Node3D.new()
-	node.position = Vector3(k.x * CHUNK, 0, k.y * CHUNK)
+	node.position = Vector3((k.x - origin.x) * CHUNK, 0, (k.y - origin.y) * CHUNK)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	node.add_child(mi)

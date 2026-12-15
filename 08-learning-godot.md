@@ -120,7 +120,13 @@ The order of the rest can change once we know the language.
   skirts against cracks. Flying at 50 m/s, the terrain's worst frame went from 36 ms to about 4 ms, with the
   ground drawn three times as far (480 m). `practice/tools/terraincheck.py`; pictures with `--test=terrainshot`.
   Details: [notes/terrain-on-threads.md](notes/terrain-on-threads.md).
-- Still to do inside Track 1: large-world precision, profiling, and the exported builds (GDScript and C#).
+- **Far from the origin: done (2026-12-14).** In a normal (single-precision) build the practice game breaks down far
+  out: 5000 km down the road the car moves in 0.5 m jumps and the player can't stand. A floating origin of the
+  game's own fixes it, with two players on different origins agreeing on where everything is, mods' shared objects
+  included; RevaMP's loader gives mods `world_of`, `local_of` and `origin_shifted`. A double-precision Godot, built
+  from source, was checked too. `practice/tools/farcheck.py`. Details:
+  [notes/far-from-the-origin.md](notes/far-from-the-origin.md).
+- Still to do inside Track 1: profiling, and the exported builds (GDScript and C#).
 
 ## Where it runs
 

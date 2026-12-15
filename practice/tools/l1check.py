@@ -16,6 +16,7 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+REFUSED = 75   # tld-admit's "not now"
 
 
 def start(args, name, game_args, log, headless=True):
@@ -63,31 +64,43 @@ def main():
         all_ok &= show("screenshot", read(f"{out}/shot.json"), code)
 
     if args.only in (None, "single"):
-        with open(os.path.join(out, "single.log"), "w") as log:
-            g = start(args, "practice-l1-single", ["--single", "--test=single", f"--results={out}/single.json",
-                                                    f"--save={out}/save.json"], log)
-            try:
-                code = g.wait(timeout=300)
-            except subprocess.TimeoutExpired:
-                g.terminate()
-                code = g.wait(timeout=30)
+        for attempt in range(30):
+            with open(os.path.join(out, "single.log"), "w") as log:
+                g = start(args, "practice-l1-single", ["--single", "--test=single", f"--results={out}/single.json",
+                                                        f"--save={out}/save.json"], log)
+                try:
+                    code = g.wait(timeout=300)
+                except subprocess.TimeoutExpired:
+                    g.terminate()
+                    code = g.wait(timeout=30)
+            if code != REFUSED:
+                break
+            time.sleep(20)   # the admission broker said not now
         all_ok &= show("alone", read(f"{out}/single.json"), code)
 
     if args.only in (None, "mp"):
-        with open(os.path.join(out, "host.log"), "w") as hl, open(os.path.join(out, "joiner.log"), "w") as jl:
-            host = start(args, "practice-l1-host", ["--host", f"--port={args.port}", "--test=mp",
-                                                     f"--results={out}/host.json", f"--save={out}/host-save.json"], hl)
-            time.sleep(2)
-            joiner = start(args, "practice-l1-joiner", ["--join=127.0.0.1", f"--port={args.port}", "--test=mp",
-                                                         f"--results={out}/joiner.json"], jl)
-            try:
-                hcode = host.wait(timeout=300)
-                jcode = joiner.wait(timeout=30)
-            except subprocess.TimeoutExpired:
-                host.terminate()
-                joiner.terminate()
-                hcode = host.wait(timeout=30)
-                jcode = joiner.wait(timeout=30)
+        for attempt in range(30):
+            with open(os.path.join(out, "host.log"), "w") as hl, open(os.path.join(out, "joiner.log"), "w") as jl:
+                host = start(args, "practice-l1-host", ["--host", f"--port={args.port}", "--test=mp",
+                                                         f"--results={out}/host.json", f"--save={out}/host-save.json"], hl)
+                time.sleep(2)
+                joiner = start(args, "practice-l1-joiner", ["--join=127.0.0.1", f"--port={args.port}", "--test=mp",
+                                                             f"--results={out}/joiner.json"], jl)
+                try:
+                    hcode = host.wait(timeout=300)
+                    jcode = joiner.wait(timeout=30)
+                except subprocess.TimeoutExpired:
+                    host.terminate()
+                    joiner.terminate()
+                    hcode = host.wait(timeout=30)
+                    jcode = joiner.wait(timeout=30)
+            if REFUSED not in (hcode, jcode):
+                break
+            for g in (host, joiner):
+                if g.poll() is None:
+                    g.terminate()
+                    g.wait(timeout=30)
+            time.sleep(20)
         all_ok &= show("host", read(f"{out}/host.json"), hcode)
         all_ok &= show("joiner", read(f"{out}/joiner.json"), jcode)
 

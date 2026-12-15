@@ -74,10 +74,11 @@ func _on_auth(id: int, data: PackedByteArray) -> void:
 ## Shares a new object of a registered type, owned by this player. It appears on every machine (here too) once the
 ## host has created it.
 func share(type_name: String, position: Vector3, state: Dictionary) -> void:
+	var at: PackedFloat64Array = loader.world_of(position)   # machines with different origins: world coordinates
 	if multiplayer.is_server():
-		_create(type_name, position, state, multiplayer.get_unique_id())
+		_create(type_name, at, state, multiplayer.get_unique_id())
 	else:
-		_ask_to_share.rpc_id(1, type_name, position, state)
+		_ask_to_share.rpc_id(1, type_name, at, state)
 
 
 ## Changes a shared object's state. On the owner's machine it changes at once; anywhere else it asks the owner.
@@ -88,15 +89,21 @@ func edit(object: Node, changes: Dictionary) -> void:
 		_ask_to_edit.rpc_id(object.get("owner_id"), String(object.name), changes)
 
 
+## The game's origin moved: the shared objects move with the world.
+func shift_by(delta: Vector3) -> void:
+	for o in shared.get_children():
+		(o as Node3D).position -= delta
+
+
 ## The shared objects of a type (all of them with "").
 func objects(type_name: String = "") -> Array:
 	return shared.get_children().filter(func(o: Node) -> bool: return type_name == "" or o.get("type_name") == type_name)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _ask_to_share(type_name: String, position: Vector3, state: Dictionary) -> void:
+func _ask_to_share(type_name: String, at: PackedFloat64Array, state: Dictionary) -> void:
 	if multiplayer.is_server():
-		_create(type_name, position, state, multiplayer.get_remote_sender_id())
+		_create(type_name, at, state, multiplayer.get_remote_sender_id())
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -106,14 +113,14 @@ func _ask_to_edit(object_name: String, changes: Dictionary) -> void:
 		_apply_edit(object, changes)
 
 
-func _create(type_name: String, position: Vector3, state: Dictionary, owner_id: int) -> void:
-	if not loader.types.has(type_name) or not position.is_finite():
+func _create(type_name: String, at: PackedFloat64Array, state: Dictionary, owner_id: int) -> void:
+	if not loader.types.has(type_name) or at.size() != 3 or not Vector3(at[0], at[1], at[2]).is_finite():
 		return
 	if objects().filter(func(o: Node) -> bool: return o.get("owner_id") == owner_id).size() >= MAX_PER_PLAYER:
 		return
 	var object_name := "%s_%d_%d" % [type_name, owner_id, _next_id]
 	_next_id += 1
-	spawner.spawn({"type": type_name, "name": object_name, "owner": owner_id, "position": position, "state": state})
+	spawner.spawn({"type": type_name, "name": object_name, "owner": owner_id, "at": at, "state": state})
 
 
 # Runs on every machine for every shared object, including on late joiners.
@@ -122,7 +129,8 @@ func _spawn(data: Variant) -> Node:
 	object.name = data["name"]
 	object.type_name = data["type"]
 	object.owner_id = data["owner"]
-	object.position = data["position"]
+	object.loader = loader
+	object.position = loader.local_of(data["at"])
 	object.apply = loader.types[data["type"]]["apply"]
 	object.add_child(loader.types[data["type"]]["create"].call(data["state"]))
 	object.set_multiplayer_authority(data["owner"])   # with its synchronizer

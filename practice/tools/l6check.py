@@ -236,6 +236,44 @@ def main():
             theirs = hb.value(f"get {PLAYERS}/{jid} global_position")
             check("two: the joiner walks; the host sees it where the joiner is", dist(mine, theirs) < 0.3,
                   f"{dist(mine, theirs):.3f} m apart")
+
+            # Far from the origin (the game's floating origin, see notes/far-from-the-origin.md): world coordinates.
+            def world(b, p):
+                return b.value(f"call /root/Main world_of [Vector3({p[0]}, {p[1]}, {p[2]})]")
+
+            def player_world(b):
+                return world(b, b.value(f"get {PLAYERS}/{jid} global_position"))
+
+            far = 5000000.0
+            hb.value(f"call /root/Main go_world [2.0, {far}]")
+            jb.value(f"call /root/Main go_world [4.0, {far + 3.0}]")
+            jb.value("frames 30")
+            jb.value("hold forward 1.0")
+            jb.value("frames 20")
+            mine, theirs = player_world(jb), player_world(hb)
+            horigin, jorigin = hb.value("get /root/Main origin"), jb.value("get /root/Main origin")
+            check("far: both 5000 km out; the host sees the joiner walk where the joiner is (world coordinates)",
+                  mine and theirs and abs(mine[2] - far) < 50 and dist(mine, theirs) < 0.3 and horigin == jorigin,
+                  f"{dist(mine, theirs):.3f} m apart, both at origin {horigin}")
+            jb.value(f"call /root/Main go_world [4.0, {far + 3000.0}]")
+            jb.value("frames 30")
+            jb.value("hold forward 1.0")
+            jb.value("frames 20")
+            mine, theirs = player_world(jb), player_world(hb)
+            horigin, jorigin = hb.value("get /root/Main origin"), jb.value("get /root/Main origin")
+            check("far: the joiner 3 km further on, with another origin; the host still sees it where it is",
+                  dist(mine, theirs) < 0.3 and horigin != jorigin,
+                  f"{dist(mine, theirs):.3f} m apart; origins {horigin} and {jorigin}")
+            jb.value("beacon put #20ff60")
+            mine_b = wait_for(lambda: [b for b in jb.value("beacon list") if b["colour"] == "#20ff60"], 10)
+            seen_b = wait_for(lambda: [b for b in hb.value("beacon list") if b["colour"] == "#20ff60"], 10)
+            if mine_b and seen_b:
+                bm, bh = world(jb, mine_b[0]["position"]), world(hb, seen_b[0]["position"])
+                check("far: a mod's beacon put down there is in the same place on both (world coordinates)",
+                      dist(bm, bh) < 0.05, f"{dist(bm, bh):.4f} m apart, {bm[2]:.1f} m down the road")
+            else:
+                check("far: a mod's beacon put down there is in the same place on both (world coordinates)", False,
+                      f"joiner {bool(mine_b)}, host {bool(seen_b)}")
             jb.send("quit 0")
             hb.send("quit 0")
             jb.close()

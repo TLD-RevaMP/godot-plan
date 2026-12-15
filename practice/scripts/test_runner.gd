@@ -19,6 +19,10 @@ var _car_last := Vector3.INF
 
 func _ready() -> void:
 	main = get_parent() as Main
+	# The origin moving (Main.shift) moves the car too; measure its speed across that.
+	main.origin_shifted.connect(func(delta: Vector3) -> void:
+		if _car_last != Vector3.INF:
+			_car_last -= delta)
 	results["test"] = Game.test
 	_run.call_deferred()
 
@@ -30,6 +34,8 @@ func _run() -> void:
 		_finish())
 	results["info"]["godot"] = Engine.get_version_info()["string"]
 	results["info"]["physics_engine"] = str(ProjectSettings.get_setting("physics/3d/physics_engine"))
+	results["info"]["precision"] = "double" if OS.has_feature("double") else "single"
+	results["info"]["floating_origin"] = main.floating_origin
 	match Game.test:
 		"single":
 			results["role"] = "single"
@@ -43,6 +49,9 @@ func _run() -> void:
 		"terrain":
 			results["role"] = "single"
 			await _terrain()
+		"far":
+			results["role"] = "single"
+			await _far()
 		"terrainshot":
 			results["role"] = "shot"
 			await _terrain_shot()
@@ -685,6 +694,169 @@ func _wait_rest(body: RigidBody3D, timeout: float) -> void:
 			return
 
 
+# --- far from the origin: the same things at growing distances down the road -----------------------------------
+
+const FAR_DISTANCES := [20.0, 1000.0, 10000.0, 100000.0, 1000000.0, 5000000.0]
+
+
+## At each distance down the road (world coordinates): how finely a position can change there, the parked car's
+## jitter, a 3 s drive (how smooth its speed is), braking, the player standing still, an item dropped, and looking
+## at it. Writes info["far"]; tools/farcheck.py compares runs.
+func _far() -> void:
+	var me := await _local_player()
+	check("the player spawns", me != null)
+	if me == null:
+		return
+	var out := {}
+	results["info"]["far"] = out
+	for d: float in FAR_DISTANCES:
+		var r := await _far_at(me, d)
+		out["%d" % int(d)] = r
+		print("[far] %d m: %s" % [int(d), JSON.stringify(r)])
+	var near: Dictionary = out["20"]
+	var farthest: Dictionary = out["%d" % int(FAR_DISTANCES[-1])]
+	check("5000 km out, the parked car is as still as near the origin", farthest["park_jitter_m"] <= maxf(0.002, near["park_jitter_m"] * 2.0),
+		"%.4f m against %.4f m" % [farthest["park_jitter_m"], near["park_jitter_m"]])
+	check("5000 km out, the car's speed is as smooth as near the origin", farthest["drive_speed_jitter"] <= near["drive_speed_jitter"] * 2.0 + 0.05,
+		"%.3f against %.3f m/s between frames" % [farthest["drive_speed_jitter"], near["drive_speed_jitter"]])
+	# Not the distance driven: the road climbs differently at each place. Compare a place with itself instead, before
+	# and after a change (tools/farcheck.py, two runs).
+	check("5000 km out, the player stands still", farthest["stand_jitter_m"] <= maxf(0.002, near["stand_jitter_m"] * 2.0),
+		"%.4f m against %.4f m" % [farthest["stand_jitter_m"], near["stand_jitter_m"]])
+	check("5000 km out, the player looks at the item and sees it", farthest["sees_item"])
+	await _far_cross(me)
+
+
+## Driving across the line where the origin moves (SHIFT_CHUNKS chunks out): the car's speed in the world must not
+## jump, and the driver stays in.
+func _far_cross(me: Player) -> void:
+	var r := {}
+	results["info"]["far_cross"] = r
+	var car := main.car
+	var t := main.terrain
+	var line := Main.SHIFT_CHUNKS * Terrain.CHUNK
+	var at := Vector3(2.0, t.road_height(line - 40.0) + 0.9, line - 40.0)
+	t.ensure_around(at)
+	car.use_test_input = true
+	car.braking = true
+	car.place(Transform3D(Basis(), at))
+	await seconds(1.5)
+	me.teleport(car.global_position + car.global_basis.x * 2.5)
+	await seconds(0.2)
+	me.use()
+	var in_car := await wait_until(func() -> bool: return me.driving == car, 5.0)
+	check("crossing: the player gets into the car", in_car)
+	var origin0 := main.origin
+	car.braking = false
+	car.throttle = 1.0
+	var last := main.world_of(car.global_position)
+	var speeds: Array[float] = []
+	for i in 300:
+		await get_tree().physics_frame
+		var w := main.world_of(car.global_position)
+		speeds.append(Vector3(w[0] - last[0], w[1] - last[1], w[2] - last[2]).length() * 60.0)
+		last = w
+	var jump := 0.0
+	for i in range(1, speeds.size()):
+		jump = maxf(jump, absf(speeds[i] - speeds[i - 1]))
+	r["origin_moves"] = (main.origin - origin0).length()
+	r["world_speed_jump"] = snappedf(jump, 0.001)
+	r["end_speed"] = snappedf(speeds[-1], 0.01)
+	r["still_driving"] = me.driving == car
+	r["upright"] = snappedf(car.global_basis.y.y, 0.001)
+	if main.floating_origin:
+		check("crossing: the origin moved while driving", main.origin != origin0, str(main.origin - origin0))
+	check("crossing: the car's speed in the world doesn't jump", jump < 1.0, "%.3f m/s between frames at most" % jump)
+	check("crossing: the driver is still in, the car upright", me.driving == car and car.global_basis.y.y > 0.95)
+	car.throttle = 0.0
+	car.braking = true
+	await wait_until(func() -> bool: return car_speed < 0.2, 15.0)
+	car.use_test_input = false
+
+
+func _far_at(me: Player, d: float) -> Dictionary:
+	var r := {}
+	var car := main.car
+	var t := main.terrain
+	var wy := t.world_road_height(d) + 0.9
+	main.recentre(2.0, d)   # does nothing in a game without a floating origin
+	var at := main.local_of(2.0, wy, d)
+	r["local_z"] = at.z
+	# The finest step a position can take here: a centimetre added, and what comes back.
+	r["position_step_m"] = snappedf((at + Vector3(0, 0, 0.01)).z - at.z, 0.0001)
+	t.ensure_around(at)
+	car.use_test_input = true
+	car.throttle = 0.0
+	car.steer_input = 0.0
+	car.braking = true
+	car.place(Transform3D(Basis(), at))
+	me.teleport(at + Vector3(-3.0, 0.0, 0.0) + Vector3(0, -0.8, 0))
+	await seconds(2.0)
+	await _wait_rest(car, 5.0)
+	var w := main.world_of(car.global_position)
+	r["car_world_z"] = snappedf(w[2], 0.001)
+
+	# Parked, brake on, 2 s: the largest step between two frames, and the drift.
+	var p0 := car.global_position
+	var last := p0
+	var jitter := 0.0
+	for i in 120:
+		await get_tree().physics_frame
+		jitter = maxf(jitter, car.global_position.distance_to(last))
+		last = car.global_position
+	r["park_jitter_m"] = snappedf(jitter, 0.0001)
+	r["park_drift_m"] = snappedf(car.global_position.distance_to(p0), 0.0001)
+
+	# The player beside it, 1 s: the largest step, and whether it stays on the floor.
+	var s0 := me.global_position
+	last = s0
+	jitter = 0.0
+	var off_floor := 0
+	for i in 60:
+		await get_tree().physics_frame
+		jitter = maxf(jitter, me.global_position.distance_to(last))
+		last = me.global_position
+		if not me.is_on_floor():
+			off_floor += 1
+	r["stand_jitter_m"] = snappedf(jitter, 0.0001)
+	r["stand_off_floor_frames"] = off_floor
+
+	# An item dropped from 1 m beside the car, and the player looking at it.
+	var item := main.items.get_node("Item0") as Item
+	var drop := at + Vector3(-3.0, 0.0, 3.0)
+	drop.y = t.height_at(drop.x, drop.z) + 1.0
+	item.place(Transform3D(Basis(), drop))
+	var i0 := Engine.get_physics_frames()
+	await _wait_rest(item, 10.0)
+	r["item_rest_s"] = snappedf((Engine.get_physics_frames() - i0) / 60.0, 0.01)
+	r["item_above_ground_m"] = snappedf(_height_under(item), 0.01)
+	me.aim_at(item.global_position + Vector3.UP * 0.12)
+	await seconds(0.1)
+	r["sees_item"] = me.looked_at_item() == item
+
+	# Full throttle for 3 s: how far, and how much the speed (measured from movement) jumps between frames.
+	car.braking = false
+	car.throttle = 1.0
+	var c0 := car.global_position
+	last = c0
+	var speeds: Array[float] = []
+	for i in 180:
+		await get_tree().physics_frame
+		speeds.append(car.global_position.distance_to(last) * 60.0)
+		last = car.global_position
+	var sj := 0.0
+	for i in range(1, speeds.size()):
+		sj = maxf(sj, absf(speeds[i] - speeds[i - 1]))
+	r["drive_m"] = snappedf(car.global_position.distance_to(c0), 0.01)
+	r["drive_speed_jitter"] = snappedf(sj, 0.001)
+	car.throttle = 0.0
+	car.braking = true
+	var stopped := await wait_until(func() -> bool: return car_speed < 0.2, 15.0)
+	r["brakes_to_stop"] = stopped
+	car.use_test_input = false
+	return r
+
+
 ## Pictures of the ground for people to look at (needs a real display): 3 km down the road, once the whole view is
 ## built, at eye level along the road, from 120 m up, and the same from up in wireframe (the levels of detail show).
 func _terrain_shot() -> void:
@@ -694,8 +866,8 @@ func _terrain_shot() -> void:
 	if me == null:
 		return
 	var t := main.terrain
-	var at := Vector3(2.0, 0.0, 3000.0)
-	at.y = t.road_height(at.z) + 0.1
+	main.recentre(2.0, 3000.0)
+	var at := main.local_of(2.0, t.world_road_height(3000.0) + 0.1, 3000.0)
 	t.ensure_around(at)
 	me.teleport(at)
 	var full := await wait_until(func() -> bool: return _view_full(me.global_position), 30.0)

@@ -104,7 +104,7 @@ func _serve(c: Dictionary) -> void:
 func _reply(c: Dictionary, reply: Dictionary) -> void:
 	var peer: StreamPeerTCP = c["peer"]
 	if peer.get_status() == StreamPeerTCP.STATUS_CONNECTED:
-		peer.put_data((JSON.stringify(reply) + "\n").to_utf8_buffer())
+		peer.put_data((JSON.stringify(reply, "", true, true) + "\n").to_utf8_buffer())   # full precision: 64-bit world coordinates decode exactly
 
 
 func _run(line: String) -> Dictionary:
@@ -170,6 +170,7 @@ func _ping(_a: String) -> Dictionary:
 		"version": ProjectSettings.get_setting("application/config/version"),
 		"godot": Engine.get_version_info()["string"], "revamp": loader.VERSION,
 		"physics": str(ProjectSettings.get_setting("physics/3d/physics_engine")),
+		"precision": "double" if OS.has_feature("double") else "single",
 		"frame": Engine.get_physics_frames(), "fps": Engine.get_frames_per_second(),
 		"scene": get_tree().current_scene.scene_file_path if get_tree().current_scene else ""}}
 
