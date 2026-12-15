@@ -91,12 +91,23 @@ def main():
         with open(os.path.join(game, "override.cfg"), "w") as f:
             f.write(f'[autoload_prepend]\n\nRevaMPLoader="*{path}"\n')
         code, res, log = run(name)
-        hooked = "[revamp] rebuilt 2 scripts" in log and "[practice] [hooked] Playing alone" in log
+        # A Windows release build is a GUI program: under Proton its output doesn't reach the log. Godot's own log
+        # file in the prefix has it, and the hookdemo mod writes what its hooks saw next to the save.
+        logs_dir = os.path.join(users, "steamuser", "AppData", "Roaming", "Godot", "app_userdata", "TLD Practice", "logs")
+        glog = os.path.join(logs_dir, "godot.log")
+        log = open(glog, errors="replace").read() if os.path.exists(glog) else log
+        try:
+            counts = json.load(open(f"{out}/{name}-save.json.hooks.json"))
+        except (OSError, ValueError):
+            counts = {}
+        hooked = "[revamp] rebuilt 2 scripts" in log and counts.get("say", 0) >= 1 and counts.get("turbo_frames", 0) > 100
         works = hooked and code == 0 and res.get("ok") is True
         ways_ok[name] = works
         # Not every way has to work: which do is what this finds out.
         why = "hooked, checks pass" if works else next((l.strip() for l in log.splitlines()
                                                         if "revamp" in l.lower() or "autoload" in l.lower()), "no loader output")
+        if not works and "[revamp]" in log:
+            why = " / ".join(l.strip() for l in log.splitlines() if "[revamp]" in l)
         print(f"  {'yes ' if works else 'no  '}  override.cfg with the {name.replace('-', ' ')}: the loader hooks the game"
               f"  [{why[:200]}]", flush=True)
         left = [f for _, _, fs in os.walk(users) for f in fs if f.startswith("rebuilt-")] if os.path.isdir(users) else []

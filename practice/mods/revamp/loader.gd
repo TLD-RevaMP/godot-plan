@@ -1,9 +1,10 @@
 extends Node
 ## RevaMP's own loader for a GDScript game, a prototype on the practice game (milestone L2b).
 ##
-## override.cfg (next to the game's executable) makes this the first autoload, by absolute path:
+## override.cfg (next to the game's executable) makes this the first autoload, by a path relative to the game's
+## folder (the same on Windows, under Proton and on Linux; an absolute Linux path doesn't work under Proton):
 ##     [autoload_prepend]
-##     RevaMPLoader="*/path/to/revamp/loader.gd"
+##     RevaMPLoader="*revamp/loader.gd"
 ## Its _init runs before any other autoload is loaded and before the main scene. It:
 ##   1. loads each mod in mods/<name>/mod.gd (next to this file) and asks it for its hooks (`register(loader)`);
 ##   2. for every game script with a hook, reads the game's own token file from its pack, turns it back into text
@@ -235,7 +236,15 @@ func bug_report(note: String = "") -> String:
 
 ## The folder the mods live in.
 func mods_dir() -> String:
-	return get_script().resource_path.get_base_dir().path_join("mods")
+	var base: String = get_script().resource_path.get_base_dir()
+	# override.cfg may name the loader by a path relative to the game's folder ("revamp/loader.gd"): the same text
+	# on every machine, Windows and Proton included. Godot makes that res://revamp/loader.gd and finds the file in
+	# the game's folder, but a res:// folder that isn't in the game's pack can't be listed: use its real path.
+	if base.begins_with("res://") and not DirAccess.dir_exists_absolute(base.path_join("mods")):
+		base = ProjectSettings.globalize_path(base)
+	elif not base.is_absolute_path():
+		base = OS.get_executable_path().get_base_dir().path_join(base)
+	return base.path_join("mods")
 
 
 ## What has to match between two players: RevaMP's version and every mod's name, version and file hash.
@@ -323,7 +332,7 @@ func run_async(key: String, obj: Object, args: Array, vanilla: Callable) -> Vari
 
 func _load_mods(dir: String) -> void:
 	if not DirAccess.dir_exists_absolute(dir):
-		_say("mods: none")
+		_say("mods: none (no folder %s)" % dir)
 		return
 	for name in DirAccess.get_directories_at(dir):
 		if name.begins_with("."):   # the catalog's half-installed and replaced copies
