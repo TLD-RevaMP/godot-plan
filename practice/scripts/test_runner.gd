@@ -55,6 +55,9 @@ func _run() -> void:
 		"terrainshot":
 			results["role"] = "shot"
 			await _terrain_shot()
+		"crowd":
+			results["role"] = "single"
+			await _crowd()
 		"mp":
 			if multiplayer.is_server():
 				results["role"] = "host"
@@ -362,6 +365,11 @@ var _last_frame_usec := 0
 
 
 func _process(_delta: float) -> void:
+	if _crowd_phase != "":
+		var t := Time.get_ticks_usec()
+		if _crowd_last > 0:
+			_crowd_frames.append(t - _crowd_last)
+		_crowd_last = t
 	if _probe_node == null:
 		return
 	var now := Time.get_ticks_usec()
@@ -906,3 +914,126 @@ func _shot() -> void:
 	var path := Game.results_path.get_basename() + ".png"
 	var err := get_viewport().get_texture().get_image().save_png(path)
 	check("screenshot saved", err == OK, path)
+
+
+# --- the crowd test: frame costs with many items in the world (profiling) ------------------------------------------
+var _crowd_phase := ""
+var _crowd_frames: Array[int] = []   # usec per frame in the current phase
+var _crowd_last := 0
+
+
+## `-- --single --test=crowd --crowd=N`, run with `--fixed-fps 60`: every frame then advances the game by one
+## physics step and runs as fast as it can, so a frame's wall time is what it costs, the same in a debug and a
+## release build. N items are scattered along the road (as The Long Drive's world is full of loose things); the
+## player stands for 5 s, then drives for 20 s through them. Writes info["crowd"]; the profiler (tools/profile.py)
+## sees the phases through the `@@phase` lines.
+func _crowd() -> void:
+	Engine.max_fps = 0
+	var r := {"items": Game.crowd}
+	results["info"]["crowd"] = r
+	var me := await _local_player()
+	check("the player spawns", me != null)
+	if me == null:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var t0 := Time.get_ticks_usec()
+	for i in Game.crowd:
+		var it := Item.new()
+		it.name = "Crowd%d" % i
+		it.kind = i % 3
+		var side := 1.0 if i % 2 == 0 else -1.0
+		var x := side * rng.randf_range(5.0, 60.0)
+		var z := rng.randf_range(30.0, 1530.0)
+		it.position = Vector3(x, main.terrain.height_at(x, z) + 0.6, z)
+		it.rotation.y = rng.randf_range(0.0, TAU)
+		it.add_to_group("shifts")
+		main.items.add_child(it)
+	r["spawn_ms"] = snappedf((Time.get_ticks_usec() - t0) / 1000.0, 0.1)
+	await seconds(4.0)   # the near ones fall onto the ground and settle
+	await _real_wait(2.0)   # a profiler attached (tools/profile.py) is on by now
+
+	await _crowd_measure("stand", 5.0, r)
+	r["stand_active_bodies"] = Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS)
+
+	var car := main.car
+	me.teleport(car.global_position + car.global_basis.x * 2.5)
+	await seconds(0.1)
+	me.use()
+	var in_car := await wait_until(func() -> bool: return me.driving == car, 5.0)
+	check("player gets into the car", in_car)
+	if not in_car:
+		return
+	car.use_test_input = true
+	car.braking = false
+	car.throttle = 1.0
+	var start := car.global_position
+	var active_max := 0
+	var frames0 := Engine.get_process_frames() - Engine.get_physics_frames()
+	_crowd_begin("drive")
+	for i in 20 * Engine.physics_ticks_per_second:
+		await get_tree().physics_frame
+		active_max = maxi(active_max, int(Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS)))
+	_crowd_end("drive", r)
+	check("one physics step a frame (run with --fixed-fps 60)", Engine.get_process_frames() - Engine.get_physics_frames() == frames0,
+		"%d more frames than physics steps" % (Engine.get_process_frames() - Engine.get_physics_frames() - frames0))
+	r["drive_m"] = snappedf(start.distance_to(car.global_position), 0.1)
+	r["drive_active_bodies_max"] = active_max
+	check("the car drives through the crowd", r["drive_m"] > 100.0, "%.0f m in 20 s" % r["drive_m"])
+	car.throttle = 0.0
+	car.braking = true
+	await seconds(2.0)
+	car.use_test_input = false
+	var frozen := 0
+	var sleeping := 0
+	for it in main.items.get_children():
+		if (it as RigidBody3D).freeze:
+			frozen += 1
+		elif (it as RigidBody3D).sleeping:
+			sleeping += 1
+	r["end_items_frozen"] = frozen
+	r["end_items_sleeping"] = sleeping
+	r["end_items_awake"] = main.items.get_child_count() - frozen - sleeping
+	r["nodes"] = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	check("every item is in the world", main.items.get_child_count() >= Game.crowd)
+	await _real_wait(2.0)   # the debugger sends its last frames before the game quits
+
+
+## Frames go by until `secs` of real time have passed (under --fixed-fps the game's own time runs much faster).
+func _real_wait(secs: float) -> void:
+	if not EngineDebugger.is_active():
+		return
+	var until := Time.get_ticks_msec() + int(secs * 1000.0)
+	while Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+
+
+func _crowd_measure(phase_name: String, secs: float, r: Dictionary) -> void:
+	_crowd_begin(phase_name)
+	await seconds(secs)
+	_crowd_end(phase_name, r)
+
+
+func _crowd_begin(phase_name: String) -> void:
+	print("@@phase %s %d" % [phase_name, Engine.get_process_frames() + 1])
+	_crowd_frames.clear()
+	_crowd_last = 0
+	_crowd_phase = phase_name
+
+
+func _crowd_end(phase_name: String, r: Dictionary) -> void:
+	print("@@phase end %d" % (Engine.get_process_frames() + 1))
+	_crowd_phase = ""
+	var f := _crowd_frames.duplicate()
+	if f.is_empty():
+		return
+	f.sort()
+	var sum := 0
+	for x in f:
+		sum += x
+	r[phase_name + "_frames"] = f.size()
+	r[phase_name + "_frame_mean_ms"] = snappedf(sum / 1000.0 / f.size(), 0.001)
+	r[phase_name + "_frame_p50_ms"] = snappedf(f[f.size() / 2] / 1000.0, 0.001)
+	r[phase_name + "_frame_p95_ms"] = snappedf(f[int(f.size() * 0.95)] / 1000.0, 0.001)
+	r[phase_name + "_frame_p99_ms"] = snappedf(f[int(f.size() * 0.99)] / 1000.0, 0.001)
+	r[phase_name + "_frame_max_ms"] = snappedf(f[-1] / 1000.0, 0.001)

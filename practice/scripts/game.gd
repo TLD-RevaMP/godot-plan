@@ -20,6 +20,7 @@ var test: String = ""
 var results_path: String = ""
 var save_path: String = "user://save.json"
 var headless: bool = false
+var crowd: int = 0             # extra items scattered along the road (the crowd test)
 
 
 func _init() -> void:
@@ -49,6 +50,8 @@ func _init() -> void:
 				results_path = val
 			"save":
 				save_path = val
+			"crowd":
+				crowd = val.to_int()
 	_add_actions()
 
 
