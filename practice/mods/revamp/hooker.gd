@@ -11,6 +11,15 @@ extends RefCounted
 var error := ""
 var skipped := PackedStringArray()
 var _await := RegEx.create_from_string("(^|[^A-Za-z0-9_])await([^A-Za-z0-9_]|$)")
+var _super_call := RegEx.create_from_string("\\bsuper\\s*\\(")
+
+
+static func _starts_method(line: String, m: String) -> bool:
+	for prefix in ["func ", "static func "]:
+		if line.begins_with(prefix + m):
+			var rest := line.substr(prefix.length() + m.length())
+			return rest.begins_with("(") or rest.begins_with(" (")
+	return false
 
 
 func add_hooks(source: String, script_path: String, methods: Array, timed: Dictionary = {}, hooked: Dictionary = {}) -> String:
@@ -21,7 +30,7 @@ func add_hooks(source: String, script_path: String, methods: Array, timed: Dicti
 		var start := -1
 		var is_static := false
 		for i in lines.size():
-			if lines[i].begins_with("func %s (" % m) or lines[i].begins_with("static func %s (" % m):
+			if _starts_method(lines[i], m):   # "func m (" as detok.gd writes it, or "func m(" in a game that ships text
 				start = i
 				is_static = lines[i].begins_with("static ")
 				break
@@ -46,7 +55,7 @@ func add_hooks(source: String, script_path: String, methods: Array, timed: Dicti
 			ret = after.substr(arrow + 2, after.find(":", arrow) - arrow - 2).strip_edges()
 		var names := PackedStringArray()
 		for p in _split_top(params):
-			var name := p.strip_edges().split(" ")[0]
+			var name := p.get_slice(":", 0).get_slice("=", 0).strip_edges().get_slice(" ", 0)
 			if name != "":
 				names.append(name)
 		# The body: the following lines indented under it.
@@ -62,8 +71,8 @@ func add_hooks(source: String, script_path: String, methods: Array, timed: Dicti
 			continue
 		for k in range(start, body_end):
 			# `super(...)` in the renamed method must still call the parent's `m`.
-			lines[k] = lines[k].replace("super (", "super.%s (" % m)
-		lines[start] = lines[start].replace("func %s (" % m, "func __rv_%s (" % m)
+			lines[k] = _super_call.sub(lines[k], "super.%s(" % m, true)
+		lines[start] = lines[start].replace("func %s" % m, "func __rv_%s" % m)
 
 		var key := "%s::%s" % [script_path, m]
 		var vanilla := "Callable(load(%s), \"__rv_%s\")" % [_q(script_path), m] if is_static else "__rv_%s" % m

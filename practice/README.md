@@ -100,6 +100,17 @@ runs every check headless and prints one line per check:
   `physicscheck.py --template PATH` runs the checks on a custom export template (a double-precision build, with
   `GODOT` set to the matching editor).
 
+- Profiling: `python3 practice/tools/profile.py --crowd 2000` runs the crowd test (`-- --test=crowd --crowd=N`,
+  with `--fixed-fps 60`) with Godot's own profiler through `tools/profile_listen.gd` (the editor's side of the
+  remote debugger), as a plain debug run and as a release export; `--display CMD` draws it and adds the renderer's
+  profiler. RevaMP's loader times game methods in a release build (`mods/revamp/perf.gd`,
+  `-- --revamp-time=...`): `python3 practice/tools/perfcheck.py`.
+
+- Exports: `python3 practice/tools/exportcheck.py` exports the game each way Godot offers (text, tokens, compressed
+  tokens, embedded, encrypted with `--enc-template` and `--key-file`) and runs RevaMP's loader on each;
+  `python3 practice/tools/pckls.py GAME.pck` lists a pack. For the C# game,
+  `dotnet run --project practice-cs/tools/asmlist -- Game.dll Game.pdb` lists what its assembly shows.
+
 What we found: [../notes/modding-an-exported-godot-game.md](../notes/modding-an-exported-godot-game.md) and
 [../notes/hooks-on-a-token-build.md](../notes/hooks-on-a-token-build.md) and
 [../notes/mod-multiplayer-on-godot.md](../notes/mod-multiplayer-on-godot.md) and
@@ -107,4 +118,6 @@ What we found: [../notes/modding-an-exported-godot-game.md](../notes/modding-an-
 [../notes/test-bridge-on-godot.md](../notes/test-bridge-on-godot.md) and
 [../notes/physics-engines-and-own-wheels.md](../notes/physics-engines-and-own-wheels.md) and
 [../notes/terrain-on-threads.md](../notes/terrain-on-threads.md) and
-[../notes/far-from-the-origin.md](../notes/far-from-the-origin.md).
+[../notes/far-from-the-origin.md](../notes/far-from-the-origin.md) and
+[../notes/profiling-godot.md](../notes/profiling-godot.md) and
+[../notes/what-a-godot-game-ships.md](../notes/what-a-godot-game-ships.md).

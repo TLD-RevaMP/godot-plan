@@ -52,6 +52,7 @@ var game_main: Node       # the game's world node with its floating origin, if i
 var perf: Node            # frame times and timed methods (perf.gd), from _init on
 var timed := {}           # "res://path.gd::method" -> true: game methods to time (time_method, --revamp-time=)
 var _time_all := false
+var zip_path := ""        # the rebuilt scripts, mounted over the game's; removed when the game ends
 
 ## The game's origin moved: everything this machine shows moved by -delta. The loader moves shared objects itself;
 ## a mod with objects of its own in the world moves them here.
@@ -98,7 +99,7 @@ func _init() -> void:
 		var old_path := ZIP_DIR.path_join(old)
 		if old.begins_with("rebuilt-") and Time.get_unix_time_from_system() - FileAccess.get_modified_time(old_path) > 600:
 			DirAccess.remove_absolute(old_path)
-	var zip_path := ZIP_DIR.path_join("rebuilt-%d.zip" % OS.get_process_id())
+	zip_path = ZIP_DIR.path_join("rebuilt-%d.zip" % OS.get_process_id())
 	var zip := ZIPPacker.new()
 	if zip.open(zip_path) != OK:
 		_fail("can't write %s" % zip_path)
@@ -161,6 +162,13 @@ func _ready() -> void:
 	add_child(perf)
 	get_tree().process_frame.connect(_verify, CONNECT_ONE_SHOT)
 	get_tree().process_frame.connect(_mods_ready, CONNECT_ONE_SHOT)
+
+
+## The rebuilt scripts are the game's own code as text (even from an encrypted pack: the loader reads through the
+## engine): they don't outlive the game. A crash leaves the zip; the next start removes zips older than 10 minutes.
+func _exit_tree() -> void:
+	if zip_path != "" and "--revamp-keep-rebuilt" not in OS.get_cmdline_user_args():   # tests compare them
+		DirAccess.remove_absolute(zip_path)
 
 
 func _mods_ready() -> void:
