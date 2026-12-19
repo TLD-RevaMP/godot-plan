@@ -110,6 +110,10 @@ runs every check headless and prints one line per check:
   tokens, embedded, encrypted with `--enc-template` and `--key-file`) and runs RevaMP's loader on each;
   `python3 practice/tools/pckls.py GAME.pck` lists a pack. For the C# game,
   `dotnet run --project practice-cs/tools/asmlist -- Game.dll Game.pdb` lists what its assembly shows.
+- Day one: `python3 practice/tools/godotgame.py GAME_FOLDER` is a first look at any finished Godot 4 game (engine
+  version, GDScript or C#, tokens or text, encryption, autoloads, settings, plugins), reading files only.
+  `python3 practice/tools/recovercheck.py --gdre GDRE --game EXPORT --source practice [--run] [--patch] [--cs]`
+  recovers one of our exports with GDRE Tools and checks what comes back (see `notes/day-one-tools.md`).
 
 - A car with an engine (`scripts/drivetrain.gd`: torque curve, automatic clutch, five gears and reverse, open
   differential; settings `practice/car/wheels="own"` and `practice/car/drivetrain="engine"`, or `--wheels engine` in

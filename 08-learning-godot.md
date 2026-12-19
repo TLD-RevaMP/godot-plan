@@ -174,6 +174,14 @@ The parts of a game like The Long Drive, built further on the practice game:
   costs about 28 µs an item. `practice/tools/saveload.py`. Details:
   [notes/saving-a-big-world.md](notes/saving-a-big-world.md).
 
+### Day one (2026-12-19)
+
+- **Tools for December 25: ready and rehearsed.** A first look at a finished game (`practice/tools/godotgame.py`)
+  and GDRE Tools 2.7.4 and 2.8.0-beta.2, run on four exports of our own games (`practice/tools/recovercheck.py`):
+  versions told apart from outside, every script's code back identical from tokens, the recovered project runs and
+  passes its own checks, C# decompiled with its names, a pack patch that works. The plan for the day:
+  [09-day-one.md](09-day-one.md). Details: [notes/day-one-tools.md](notes/day-one-tools.md).
+
 ## Where it runs
 
 Editing and building can happen anywhere. The practice game's test runs go on the test bench, like every game

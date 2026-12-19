@@ -1,6 +1,6 @@
 # 1. What we know about the Godot version
 
-Checked on 2026-12-13. The game's developer (Genesz) has **not announced** the Godot version through an official
+Checked on 2026-12-13; the date below added 2026-12-19. The game's developer (Genesz) has **not announced** the Godot version through an official
 channel: there is no Steam news post, no patch note and no Steam branch for it. Almost everything the developer has
 said about it is in their own replies on the game's Steam forum, in April and May 2026, and in test videos on their
 personal YouTube channel.
@@ -14,7 +14,7 @@ Letters in brackets point to the [sources](#sources) at the end.
 
 | Question | What we know |
 | --- | --- |
-| When does it come out? | **No date.** Not even a rough one |
+| When does it come out? | **"December 25"**, on a picture the official YouTube channel posted on 2026-12-18, with no words around it [M]. It doesn't say what comes out or name the engine |
 | Does the Unity version keep working? | **Not said** |
 | Do saves carry over? | **Not said** |
 | Multiplayer? | **Likely planned, not promised.** Easier multiplayer and VR are among the developer's reasons for Godot |
@@ -41,7 +41,11 @@ Letters in brackets point to the [sources](#sources) at the end.
   several threads (2026-10-20). None of them is labelled as The Long Drive.
 - **Fact** [G, 2026-12-09]: the game's official YouTube channel posted a screenshot (desert, van, bicycle, brick
   house) without a caption. It does not say which engine.
-- **Guess** [D, 2026-06-09]: forum users guess at least a year and a half from then.
+- **Fact** [M, 2026-12-18]: the official YouTube channel posted a picture with "DECEMBER 25" written in clouds
+  over a desert, a railway, a bicycle and a man in a red shirt, without a caption. Volkan says the date is on the
+  game's Discord too (we haven't read it there). The post doesn't say what comes out that day or name the engine.
+  No Steam news post or Steam branch has it yet (read 2026-12-19) [I, J].
+- **Outdated** [D, 2026-06-09]: forum users guessed at least a year and a half from then.
 
 ### The Unity version
 
@@ -129,4 +133,5 @@ itch.io or the game's Discord. The fandom wiki has nothing on Godot [L]; it stil
 - [I] Steam news for the game (posts 2024-09-26, 2024-11-10, 2024-11-26, 2025-07-03): <https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=1017180&count=200&maxlength=0&format=json>
 - [J] Steam branch data, read 2026-12-13: <https://api.steamcmd.net/v1/info/1017180>
 - [K] Godot blog, IK returns in Godot 4.6: <https://godotengine.org/article/inverse-kinematics-returns-to-godot-4-6/>
+- [M] Official The Long Drive YouTube post, 2026-12-18 ("DECEMBER 25"): <https://www.youtube.com/post/UgkxcZ3qTEgCSPi_JogPGhgHVDhvOpmDdO0_>
 - [L] The Long Drive fandom wiki, pages "The Long Drive" and "Updates", read 2026-12-13 through its API

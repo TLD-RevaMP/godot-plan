@@ -1,7 +1,8 @@
 # 5. Phases
 
-What we do now, and what has to wait for a real Godot build. No phase has a date: the developer has given none
-(see [01-what-we-know.md](01-what-we-know.md)). Our own guess is at least three months from 2026-12-13.
+What we do now, and what has to wait for a real Godot build. The game's YouTube channel has posted "December 25"
+(2026-12-18) without saying what comes out (see [01-what-we-know.md](01-what-we-know.md)). Phase 1, planned to the
+hour for that day, is [09-day-one.md](09-day-one.md).
 
 Until the Godot version is out, RevaMP for the Unity beta carries on as now. After it is out, full focus moves to
 Godot (see [the end of this page](#after-the-godot-release)).

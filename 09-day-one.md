@@ -1,0 +1,114 @@
+# 9. Day one: December 25
+
+Written 2026-12-19. The game's official YouTube channel posted "DECEMBER 25" on 2026-12-18, and Volkan says the date
+is on the game's Discord too ([01-what-we-know.md](01-what-we-know.md), source M). The post doesn't say what comes
+out that day. It may be the Godot version, a test build, or something else. Nothing below depends on which:
+it is what we do with the first Godot build we can run. That is [Phase 1](05-phases.md#phase-1-the-first-godot-build-we-can-run),
+planned to the hour, with the tools ready and tested on games of our own.
+
+## The line we don't cross
+
+Same as today with the Unity game:
+
+- **We don't redistribute the game's code or assets.** No recovered scripts, scenes, models, textures or sounds in
+  any repository, issue, release, chat paste, screenshot of code or note. Notes describe what the game does in our
+  own words, with names (a class or method name, a setting) only where a mod needs them.
+- **Anything recovered stays on our machines,** in a folder outside every git checkout (`~/tld-godot-reading/`,
+  see below), and is deleted when we no longer need it. RevaMP's loader keeps rebuilding scripts on the player's own
+  machine from the player's own copy, as it does on the practice games.
+- **If the game is encrypted, we stop and ask Volkan** before reading or hooking it. The developer would have chosen
+  to keep the code closed; whether we go further is a permission question, not a technical one
+  ([notes/what-a-godot-game-ships.md](notes/what-a-godot-game-ships.md)).
+- **No releases on day one** and no public claims about the game. What we learn goes into this repository as facts
+  with the build number, the way [01-what-we-know.md](01-what-we-know.md) is written.
+- **We never host game files**, not even an old Unity build.
+
+## Before December 25
+
+1. **Tools ready**: done (below). GDRE Tools 2.7.4 (stable) and 2.8.0-beta.2 sit on the test bench,
+   checksums checked. `practice/tools/godotgame.py` (first look) and `practice/tools/recovercheck.py` (the rehearsal)
+   are in this repository.
+2. **Keep a copy of the Unity game.** A Steam update replaces the game folder. Our test copies under the
+   test tools are separate folders and stay as they are. A player-facing guide for keeping the beta is Phase 0
+   item 6; it isn't written yet (`docs/` on dev has `OLD2023-FROM-STEAM.md` only, checked 2026-12-19). Whether to
+   write it before the 25th is Volkan's call.
+3. **The catalog's "which game" field** (Phase 0 item 3) isn't in `packaging/mods.json` yet (checked 2026-12-19).
+   It isn't needed on day one: there are no Godot mods yet. It is needed before the first one goes into the catalog.
+4. **Bench room.** The bench disk had 7 GB free; with our old practice exports gone it had about 12 GB on 12-19. A game of
+   The Long Drive's size, plus a recovered copy, needs a few GB. Check `df -h ~` before copying it there.
+
+## Day one, in order
+
+Each step writes what it finds into [01-what-we-know.md](01-what-we-know.md) with the Steam build id.
+
+| When | Step | Tool | Time |
+| --- | --- | --- | --- |
+| hour 0 | **What came out.** Steam news, the branches and their build ids, which depots (is there a Linux build?) | `api.steamcmd.net/v1/info/1017180`, the Steam news API (sources I and J in 01) | 10 min |
+| hour 0 | **First look.** Engine version, GDScript or C#, scripts as text or tokens, encrypted or not, autoloads, physics engine, where saves go, plugins (GodotSteam, Godot Mod Loader, Steam multiplayer, OpenXR), native libraries | `python3 practice/tools/godotgame.py <game folder>` | 1 min |
+| hour 0 | **Decide the route** (below). Encrypted: stop and ask Volkan | | |
+| hour 1 | **The matching editor.** Download the Godot version the first look names (.NET build for C#), for opening the recovered project and building mods against it | godotengine.org / GitHub releases | 15 min |
+| hour 1 | **Read the game.** Recover it into `~/tld-godot-reading/<build id>/`, private | GDRE Tools `--recover` (GDScript and C#: its C# decompiler is built in) | minutes |
+| hour 2 | **One line of our code in the game** (Phase 1 step 2): an autoload through `override.cfg` that writes to the log | as in L2 (`mods/tinymod`) | 30 min |
+| hour 2-6 | **Map RevaMP's systems** onto what the game has (below) | reading the recovered project in the matching editor | |
+| day 2 | **RevaMP's loader on the real game**: rebuild one script, hook one method, check it in the game | `mods/revamp` (L2b) or the C# shim (L3) | |
+| day 2 | **Test bench**: the game in its own test copy and prefix, the launch guard and admission pointed at it | test tools | |
+
+### The route in
+
+| First look says | Route | Proven on |
+| --- | --- | --- |
+| GDScript, tokens or text, `override.cfg` allowed | RevaMP's loader through an `override.cfg` autoload; hooks by rebuilding the player's scripts | L2, L2b, every export variant |
+| GDScript, `disable_project_settings_override` set | `override.cfg` is ignored. Other doors: a launch option `--main-pack` with a pack of ours that loads the game's; a patched pack (below). Ask Volkan which is acceptable | `--pck-patch` rehearsal (below) |
+| C# | Our shim (`LD_PRELOAD` on Linux, a proxy `avrt.dll` on Windows and Proton), then Harmony | L3, L3b |
+| C# and GDScript both | Both: the shim for C#, the loader for GDScript | |
+| Encrypted (pack or names) | Stop. Our loader would work (it reads through the engine), but that's a permission question for Volkan | encrypted exports in [what-a-godot-game-ships](notes/what-a-godot-game-ships.md) |
+| Godot Mod Loader built in | Work with it, not around it: RevaMP as a Mod Loader mod, if its hooks are on | [03-godot-modding.md](03-godot-modding.md#godot-mod-loader) |
+| A custom engine build (no "official" in the version string) | Possible changes to the engine; check `override.cfg` still works (a template can be built with `disable_overrides`) | |
+
+A template built with `disable_overrides` ignores `override.cfg` with no setting to show it, so step "one line of
+our code" is the real test either way.
+
+### Mapping RevaMP's systems
+
+What to look for in the recovered project, and where RevaMP's Godot version plugs in. Each mapping is a guess until
+we have read the game; the practice games show the pieces work.
+
+| RevaMP system | Look for in the game | How it maps | Practice |
+| --- | --- | --- | --- |
+| **Multiplayer** (decided: the game's own, decision 7) | `multiplayer.multiplayer_peer =` (ENet, Steam via GodotSteam, WebRTC), `MultiplayerSpawner`, `MultiplayerSynchronizer`, `@rpc`, who owns cars and items, how a join happens | Mods that must match at join through Godot's join authentication; mods' shared objects on our own channel; admin tools and bug reports on top. If the game has no multiplayer, decision 7 is reopened | L4, netsync (smoothing, send rate) |
+| **Settings** (one place, Settings > Revamp) | The game's settings menu scene and where it stores settings (`ConfigFile` in `user://`?) | A "RevaMP" tab added to the game's menu by the loader (a node added at run time, or a hook on the menu's `_ready`); our settings in our own file in `user://` | not yet: build on the practice game in week 1 |
+| **Mods menu and catalog** | The main menu scene; any mods folder or Workshop | The F8 browser (L5) as a button in the game's menu; the catalog with the "which game" field | L5 |
+| **Bug report bundle** | `user://logs`, how the game logs errors | Works without hooks (Godot's `Logger`) | L5 |
+| **Saves** | `user://` folder name (first look: `custom_user_dir_name`), save format, version field | Mods' data under their own key, read with hooks on save and load | saving-a-big-world |
+| **Test bridge** | nothing in the game needed | `--revamp-bridge`, through the loader | L6 |
+| **Floating origin, far-out precision** | Whether the game shifts its origin, single or double precision (the first look's version string says `double` for a double build) | `world_of`, `local_of`, `origin_shifted` for mods | far-from-the-origin, a-long-journey |
+| **Car handling** | `VehicleBody3D` or wheels of its own, its physics engine (first look) | Hooks where the real numbers live (engine torque, not wheel torque) | physics-engines-and-own-wheels, a-car-with-an-engine |
+
+## The tools, tested on our own games
+
+`practice/tools/recovercheck.py` exports nothing itself: it takes one of our exported practice games, runs the first
+look, recovers it with GDRE Tools, compares what comes back with our source, runs the recovered project, and patches
+the pack. Run on the test bench on 2026-12-19, Godot 4.8 stable:
+
+| Export | First look | GDRE 2.7.4 `--recover` | Scripts back | Recovered project | Pack patch |
+| --- | --- | --- | --- | --- | --- |
+| GDScript, Linux, compressed tokens (Godot's default) | Godot 4.8.0, `4.8.stable.official`, GDScript, tokens format 101, 27 files | 3.3 s, 226 MB | 10 of 10 identical code, no name lost | imports in Godot 4.8 and passes the game's own single-player checks | a changed `car.gd` compiled and patched in: engine twice as strong (16,000 N against 8,000 N), every other check passes |
+| GDScript, Windows (`.exe` + `.pck`) | the same | 3.6 s | 10 of 10 | | |
+| GDScript, text scripts | text, 17 files | 3.1 s | 10 of 10 | | |
+| C#, Linux | `4.8.stable.mono`, C#, `PracticeCs.dll` and a `.pdb` | 4.0 s, 268 MB | `Car.cs` and `Main.cs` decompiled with every name, plus two files of compiler-made helper types | | |
+
+GDRE 2.8.0-beta.2 gave the same on all four exports. What it all means, and the tools' traps:
+[notes/day-one-tools.md](notes/day-one-tools.md).
+
+Run it again on the bench:
+
+    python3 practice/tools/recovercheck.py --gdre GDRE/gdre_tools.x86_64 --godot GODOT \
+        --game EXPORT_FOLDER --source practice [--run] [--patch] [--cs]
+
+## Not checked
+
+- A Windows build of the real game under Proton (the pack format is the same; GDRE reads both).
+- GDRE Tools on an encrypted pack: it needs the key, which only the executable has. We won't go there without
+  Volkan's yes (above).
+- A game built with a custom engine (GDRE's bytecode detection might need `--force-bytecode-version`).
+- How long GDRE takes on a pack the size of The Long Drive's; our packs are small.
