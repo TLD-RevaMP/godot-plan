@@ -3,6 +3,8 @@
 Godot 4.8 stable, our own practice games exported for Linux and Windows, GDRE Tools 2.7.4 and 2.8.0-beta.2 on the
 test bench (Linux). Checked 2026-12-19. These are the tools for the first hours with The Long Drive's Godot build
 ([09-day-one.md](../09-day-one.md)), rehearsed on games we made ourselves. Nothing here comes from The Long Drive.
+The same tools on four released games we didn't make (2026-12-20), and what had to change:
+[tools-on-real-games.md](tools-on-real-games.md).
 
 ## The tools
 

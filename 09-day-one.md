@@ -47,23 +47,24 @@ Each step writes what it finds into [01-what-we-know.md](01-what-we-know.md) wit
 | hour 0 | **First look.** Engine version, GDScript or C#, scripts as text or tokens, encrypted or not, autoloads, physics engine, where saves go, plugins (GodotSteam, Godot Mod Loader, Steam multiplayer, OpenXR), native libraries | `python3 practice/tools/godotgame.py <game folder>` | 1 min |
 | hour 0 | **Decide the route** (below). Encrypted: stop and ask the maintainer | | |
 | hour 1 | **The matching editor.** Download the Godot version the first look names (.NET build for C#), for opening the recovered project and building mods against it | godotengine.org / GitHub releases | 15 min |
-| hour 1 | **Read the game.** Recover it into `~/tld-godot-reading/<build id>/`, private | GDRE Tools `--recover` (GDScript and C#: its C# decompiler is built in) | minutes |
-| hour 2 | **One line of our code in the game** (Phase 1 step 2): an autoload through `override.cfg` that writes to the log | as in L2 (`mods/tinymod`) | 30 min |
+| hour 1 | **Read the game.** Recover it into `~/tld-godot-reading/<build id>/`, private. Scripts first (`recovercheck.py --scripts-only`, seconds), the whole project after, if the disk has room (a 3.9 GB pack: 59 s and 1.7 GB without textures and audio) | GDRE Tools `--recover` (GDScript and C#: its C# decompiler is built in) | minutes |
+| hour 2 | **One line of our code in the game** (Phase 1 step 2): the loader with the probe mod, through the `override.cfg` section the first look names (`loader_route`), plus `application/run/flush_stdout_on_print=true` so a test run that gets killed keeps its log. Under Proton the log is only in the prefix (`AppData/Roaming/.../logs/godot.log`) | `mods/revamp` + `mods/probe` (`-- --revamp-probe=res://x.gd::method`); C#: the shim + `practice-cs/mods/probe` | 30 min |
 | hour 2-6 | **Map RevaMP's systems** onto what the game has (below) | reading the recovered project in the matching editor | |
-| day 2 | **RevaMP's loader on the real game**: rebuild one script, hook one method, check it in the game | `mods/revamp` (L2b) or the C# shim (L3) | |
+| day 2 | **RevaMP's loader on the real game**: rebuild every script (`--revamp-rebuild-all`) and run the game on them, then hook the methods the mapping needs | `mods/revamp` (L2b) or the C# shim (L3) | |
 | day 2 | **Test bench**: the game in its own test copy and prefix, the launch guard and admission pointed at it | test tools | |
 
 ### The route in
 
 | First look says | Route | Proven on |
 | --- | --- | --- |
-| GDScript, tokens or text, `override.cfg` allowed | RevaMP's loader through an `override.cfg` autoload; hooks by rebuilding the player's scripts | L2, L2b, every export variant |
+| GDScript, tokens or text, `override.cfg` allowed, Godot 4.6 or later | RevaMP's loader through `override.cfg` `[autoload_prepend]` (first autoload); hooks by rebuilding the player's scripts | L2, L2b, every export variant; a real 4.6.1 game (all 137 scripts rebuilt from tokens, the game runs on them) |
+| The same, Godot 4.2 to 4.5 | `[autoload_prepend]` doesn't exist there and is ignored without a word: `[autoload]` with `*res://revamp/loader.gd`. The loader starts after the game's autoloads and reloads their hooked scripts in place. Before 4.5 bug reports have no log | a real 4.2.2 game, Linux and Proton ([tools-on-real-games](notes/tools-on-real-games.md)) |
 | GDScript, `disable_project_settings_override` set | `override.cfg` is ignored. Other doors: a launch option `--main-pack` with a pack of ours that loads the game's; a patched pack (below). Ask the maintainer which is acceptable | `--pck-patch` rehearsal (below) |
-| C# | Our shim (`LD_PRELOAD` on Linux, a proxy `avrt.dll` on Windows and Proton), then Harmony | L3, L3b |
+| C# | Our shim (`LD_PRELOAD` on Linux, a proxy `avrt.dll` on Windows and Proton), then Harmony | L3, L3b; a real 4.7.2 .NET game, Linux and Proton |
 | C# and GDScript both | Both: the shim for C#, the loader for GDScript | |
 | Encrypted (pack or names) | Stop. Our loader would work (it reads through the engine), but that's a permission question for the maintainer | encrypted exports in [what-a-godot-game-ships](notes/what-a-godot-game-ships.md) |
 | Godot Mod Loader built in | Work with it, not around it: RevaMP as a Mod Loader mod, if its hooks are on | [03-godot-modding.md](03-godot-modding.md#godot-mod-loader) |
-| A custom engine build (no "official" in the version string) | Possible changes to the engine; check `override.cfg` still works (a template can be built with `disable_overrides`) | |
+| A custom engine build (no "official" in the version string) | Possible changes to the engine; check `override.cfg` still works (a template can be built with `disable_overrides`). Run `revamp/parsefind.gd` with the game first: the loader needs the GDScript of Godot 4.2 stable or later | a real 4.2-dev custom build: `override.cfg` read, GDRE fine, the loader refused (typed `for` variables, newer multiplayer constants) |
 
 A template built with `disable_overrides` ignores `override.cfg` with no setting to show it, so step "one line of
 our code" is the real test either way.
@@ -105,10 +106,17 @@ Run it again on the bench:
     python3 practice/tools/recovercheck.py --gdre GDRE/gdre_tools.x86_64 --godot GODOT \
         --game EXPORT_FOLDER --source practice [--run] [--patch] [--cs]
 
+On four released games we didn't make (2026-12-20, [notes/tools-on-real-games.md](notes/tools-on-real-games.md)):
+the first look and GDRE worked on all four (Godot 4.2-dev custom, 4.2.2, 4.6.1, 4.7.2 .NET; Linux and Windows
+packs; a pack inside the `.exe`; a 3.9 GB pack: scripts in 7 s, everything but textures and audio in 59 s); the
+loader or the shim got in and hooked methods on three, under Proton too. Fixed on the way: the first look in an
+archive's subfolder and with Steam's executable `.pck`, false plugin matches, C# recovery judged by declared
+names, the loader on engines before 4.6 and 4.5.
+
 ## Not checked
 
-- A Windows build of the real game under Proton (the pack format is the same; GDRE reads both).
 - GDRE Tools on an encrypted pack: it needs the key, which only the executable has. We won't go there without
-  the maintainer's yes (above).
-- A game built with a custom engine (GDRE's bytecode detection might need `--force-bytecode-version`).
-- How long GDRE takes on a pack the size of The Long Drive's; our packs are small.
+  the maintainer's yes (above). None of the four real games was encrypted.
+- Godot Mod Loader in a real game.
+- A real game's own multiplayer with RevaMP's join check.
+- The loader on real Windows (Proton only).
