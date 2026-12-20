@@ -159,6 +159,8 @@ def main():
     p.add_argument("--run", action="store_true")
     p.add_argument("--patch", action="store_true")
     p.add_argument("--cs", action="store_true", help="a C# game: compare .cs files instead of scripts")
+    p.add_argument("--scripts-only", action="store_true",
+                   help="GDRE recovers only the scripts (a big game: the whole project can be several times the pack)")
     p.add_argument("--reuse", action="store_true",
                    help="use OUT/recovered from an earlier run instead of recovering again (big games take minutes)")
     args = p.parse_args()
@@ -182,11 +184,12 @@ def main():
         code, secs, peak = 0, 0.0, 0.0
     else:
         shutil.rmtree(rec, ignore_errors=True)
-        code, secs, peak = timed([args.gdre, "--headless", f"--recover={pck}", f"--output={rec}"],
-                                 os.path.join(out, "gdre-recover.log"))
+        code, secs, peak = timed([args.gdre, "--headless", f"--recover={pck}", f"--output={rec}"]
+                                 + (["--scripts-only"] if args.scripts_only else []), os.path.join(out, "gdre-recover.log"))
     log = open(os.path.join(out, "gdre-recover.log"), errors="replace").read()
     detected = re.findall(r"(?im)^.*(?:detected|engine version|bytecode).*$", log)[:4]
-    check("GDRE recovers the project", code == 0 and os.path.exists(os.path.join(rec, "project.godot")),
+    check("GDRE recovers the project" + (" (scripts only)" if args.scripts_only else ""),
+          code == 0 and (args.scripts_only or os.path.exists(os.path.join(rec, "project.godot"))),
           f"exit {code}, {secs:.1f} s, peak {peak:.0f} MB; " + " | ".join(l.strip()[:100] for l in detected))
 
     if not args.source:
@@ -206,10 +209,11 @@ def main():
             empty = [p for p in want if rec_has(p) and os.path.getsize(os.path.join(rec, p)) == 0]
             check("every script in the pack comes back as text", want and not missing and not empty,
                   f"{len(want) - len(missing)} of {len(want)} recovered, {len(empty)} empty; missing: {missing[:5]}")
-        scenes = in_pack(".tscn", ".scn")
+        scenes = [] if args.scripts_only else in_pack(".tscn", ".scn")
         back = [p for p in scenes if os.path.exists(os.path.join(rec, re.sub(r"\.scn$", ".tscn", p)))
                 or os.path.exists(os.path.join(rec, p))]
-        check("every scene comes back", scenes and len(back) == len(scenes), f"{len(back)} of {len(scenes)} scenes")
+        if not args.scripts_only:
+            check("every scene comes back", scenes and len(back) == len(scenes), f"{len(back)} of {len(scenes)} scenes")
         size = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(rec) for f in fs)
         print(f"  info  recovered project: {size / 1048576:.0f} MB in {rec}")
         ok = all(c[1] for c in checks)

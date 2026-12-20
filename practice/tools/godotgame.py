@@ -109,7 +109,7 @@ def find_game(path):
                     files = [os.path.join(root, f) for f in sorted(fs)]
                     break
     exes = [f for f in files if os.path.isfile(f) and (f.endswith((".exe", ".x86_64", ".arm64", ".x86_32"))
-                                                       or (os.access(f, os.X_OK) and not f.endswith((".sh", ".so"))))]
+                                                       or (os.access(f, os.X_OK) and not f.endswith((".sh", ".so", ".pck"))))]
     packs = [f for f in files if f.endswith(".pck")]
     return folder, exes, packs
 
@@ -221,6 +221,27 @@ def look(path):
         report["notes"].append("scripts ship as text (no tokens): readable without GDRE; the loader reads them as text")
     if folder != (path if os.path.isdir(path) else os.path.dirname(path) or "."):
         report["notes"].append(f"the game is in a folder below the one given: {os.path.relpath(folder, path)}")
+    # How RevaMP's loader gets in on this engine (checked on real games 12-20: Godot 4.2.2 ignores
+    # [autoload_prepend] without a word, it came in 4.6; Logger came in 4.5; typed for-loop variables in 4.2).
+    try:
+        major_minor = tuple(int(x) for x in v.split(".")[:2])
+    except ValueError:
+        major_minor = (0, 0)
+    if "GDScript" in lang:
+        if major_minor >= (4, 6):
+            report["loader_route"] = 'override.cfg [autoload_prepend] RevaMPLoader="*revamp/loader.gd" (first autoload)'
+        else:
+            report["loader_route"] = ('override.cfg [autoload] RevaMPLoader="*res://revamp/loader.gd": [autoload_prepend] '
+                                      "needs Godot 4.6, so the loader starts after the game's autoloads and reloads "
+                                      "their hooked scripts in place")
+        if major_minor < (4, 5):
+            report["notes"].append("no Logger API before Godot 4.5: RevaMP's bug reports go without the log")
+        if major_minor < (4, 2) or custom:
+            report["notes"].append("RevaMP's loader needs Godot 4.2 stable or later; on this engine run "
+                                   "revamp/parsefind.gd with the game first (GAME --headless --script res://revamp/parsefind.gd)")
+    if "C#" in lang:
+        report["loader_route_csharp"] = ("the native shim: LD_PRELOAD=librevamp_shim.so on Linux, a proxy avrt.dll next to "
+                                         "the .exe on Windows and Proton; Harmony from revamp/mods/lib")
     return report
 
 
