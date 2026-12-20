@@ -5,7 +5,11 @@ extends Node
 ## folder (the same on Windows, under Proton and on Linux; an absolute Linux path doesn't work under Proton):
 ##     [autoload_prepend]
 ##     RevaMPLoader="*revamp/loader.gd"
-## Its _init runs before any other autoload is loaded and before the main scene. It:
+## Its _init runs before any other autoload is loaded and before the main scene. [autoload_prepend] came in Godot 4.6;
+## older engines ignore it without a word. There `[autoload]` with `RevaMPLoader="*res://revamp/loader.gd"` works
+## (checked on 4.2), but the loader then starts after the game's own autoloads: hooks on their scripts don't run, and
+## the loader says so. The core (detok, hooker, mp, catalog, bridge) parses on Godot 4.2; the log in bug reports
+## needs Logger (4.5). It:
 ##   1. loads each mod in mods/<name>/mod.gd (next to this file) and asks it for its hooks (`register(loader)`);
 ##   2. for every game script with a hook, reads the game's own token file from its pack, turns it back into text
 ##      (detok.gd), adds the hooks (hooker.gd), and writes the result into a zip in user://;
@@ -101,6 +105,7 @@ func _init() -> void:
 		if old.begins_with("rebuilt-") and Time.get_unix_time_from_system() - FileAccess.get_modified_time(old_path) > 600:
 			DirAccess.remove_absolute(old_path)
 	zip_path = ZIP_DIR.path_join("rebuilt-%d.zip" % OS.get_process_id())
+	var sources := {}   # script path -> its rebuilt text
 	var zip := ZIPPacker.new()
 	if zip.open(zip_path) != OK:
 		_fail("can't write %s" % zip_path)
@@ -131,6 +136,7 @@ func _init() -> void:
 				_say("not timed in %s (await or an annotation): %s" % [path, ", ".join(hooker.skipped)])
 		# The text goes at the script's own path (a class_name script compiled at another path "hides a global
 		# script class"), and the game's remap to its token file is replaced by one pointing at that text.
+		sources[path] = source
 		zip.start_file(path.trim_prefix("res://"))
 		zip.write_file(source.to_utf8_buffer())
 		zip.close_file()
@@ -142,6 +148,18 @@ func _init() -> void:
 	if not ProjectSettings.load_resource_pack(ProjectSettings.globalize_path(zip_path), true):
 		_fail("can't mount %s" % zip_path)
 		return
+	# A script the engine already has (an autoload that started before the loader, on Godot before 4.6, or a script
+	# one of them preloaded) keeps its old code: the mounted pack only changes what later loads read. Reload it in
+	# place from the rebuilt text, keeping its instances' state.
+	for path: String in sources:
+		if not ResourceLoader.has_cached(path):
+			continue
+		var s := load(path) as GDScript
+		if s == null or s.source_code == sources[path]:
+			continue
+		s.source_code = sources[path]
+		var err := s.reload(true)
+		_say("%s was already loaded: reloaded in place (%s)" % [path, error_string(err)])
 	_say("rebuilt %d scripts in %.1f ms: %s" % [report["rebuilt"].size(), (Time.get_ticks_usec() - t0) / 1000.0,
 		", ".join(report["rebuilt"])])
 
@@ -286,11 +304,28 @@ func _verify() -> void:
 	var active := 0
 	for path: String in report["rebuilt"]:
 		var s := load(path) as GDScript
-		if s and s.source_code != "":
+		# A script with hooks must have them in the copy the game uses. One the engine had loaded before the loader
+		# mounted its rebuilt scripts stays the game's own: an autoload that starts first (override.cfg [autoload]
+		# instead of [autoload_prepend], which came in Godot 4.6), or a script another autoload had preloaded.
+		var hooked := hooks.keys().any(func(k: String) -> bool: return k.begins_with(path + "::")) or \
+			timed.keys().any(func(k: String) -> bool: return k.begins_with(path + "::"))
+		if s and s.source_code != "" and (not hooked or "RevaMPLoader." in s.source_code):
 			active += 1
+		elif s and hooked:
+			_fail("%s: loaded before RevaMP's loader started, the game uses its own copy and these hooks never run%s" %
+				[path, _autoload_note(path)])
 		else:
 			_fail("%s: the game still uses its own copy" % path)
 	_say("active: %d of %d rebuilt scripts" % [active, report["rebuilt"].size()])
+
+
+func _autoload_note(path: String) -> String:
+	for p: Dictionary in ProjectSettings.get_property_list():
+		var n: String = p["name"]
+		if n.begins_with("autoload/") and str(ProjectSettings.get_setting(n)).trim_prefix("*") == path:
+			return " (it is the autoload %s, which starts before the loader unless override.cfg puts the loader in " \
+				% n.trim_prefix("autoload/") + "[autoload_prepend], Godot 4.6 and later)"
+	return ""
 
 
 ## For mods: hook `method` of the game script at `script_path`. kind: "before", "instead" or "after".

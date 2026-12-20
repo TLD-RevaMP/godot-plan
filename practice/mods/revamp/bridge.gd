@@ -288,12 +288,16 @@ func _wait(a: String) -> Dictionary:
 
 
 func _log_cmd(a: String) -> Dictionary:
+	if loader.bugs._log == null:
+		return {"ok": false, "error": "no log: this engine has no Logger API (Godot 4.5 and later)"}
 	var lines: Array = loader.bugs._log.copy()[0]
 	var n := a.to_int() if a != "" else 50
 	return {"ok": true, "value": lines.slice(maxi(0, lines.size() - n))}
 
 
 func _errors_cmd(a: String) -> Dictionary:
+	if loader.bugs._log == null:
+		return {"ok": false, "error": "no log: this engine has no Logger API (Godot 4.5 and later)"}
 	var errors: Array = loader.bugs._log.copy()[1]
 	var n := a.to_int() if a != "" else 20
 	return {"ok": true, "value": errors.slice(maxi(0, errors.size() - n))}

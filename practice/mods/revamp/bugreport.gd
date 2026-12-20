@@ -14,8 +14,6 @@ extends Node
 ##
 ## The bundle goes to `bugs/` next to the loader, never to other players: it is the player's to hand over.
 
-const MAX_LINES := 400        # log lines kept (the newest)
-const MAX_ERRORS := 200
 const MAX_ROWS := 20000       # recorder rows kept (the newest); about 10 minutes of busy play
 const NEAR_METRES := 15.0
 const MAX_BODIES := 60
@@ -24,7 +22,7 @@ const NOTE_CHARS := 500
 var loader: Node
 var parts := {}               # file name -> Callable, from mods
 var last_path := ""           # the newest bundle
-var _log: BugLogger
+var _log: Object             # bug_logger.gd, on Godot 4.5 and later (null before: no log in reports)
 var _rows: Array = []         # [physics frame, msec, what, value...]
 var _pressed := {}            # action -> last recorded strength
 var _frame := 0
@@ -33,52 +31,19 @@ var _note: LineEdit
 var _banner: Label
 
 
-## Catches the log and the errors. Godot calls it from any thread, so it holds a lock.
-class BugLogger extends Logger:
-	var lines: Array[String] = []
-	var errors: Array[Dictionary] = []
-	var _lock := Mutex.new()
-
-	func _log_message(message: String, error: bool) -> void:
-		_lock.lock()
-		for line in message.trim_suffix("\n").split("\n"):
-			lines.append(("E " if error else "  ") + line)
-		if lines.size() > MAX_LINES:
-			lines = lines.slice(lines.size() - MAX_LINES)
-		_lock.unlock()
-
-	func _log_error(function: String, file: String, line: int, code: String, rationale: String,
-			_editor_notify: bool, error_type: int, backtraces: Array[ScriptBacktrace]) -> void:
-		# file/line are where the engine raised it (push_error's own C++ line, for a script's error). The script's
-		# place is in the backtraces, which a release build only keeps with always_track_call_stacks on.
-		var stack: Array = []
-		for bt in backtraces:
-			for i in mini(bt.get_frame_count(), 8):
-				stack.append("%s:%d %s" % [bt.get_frame_file(i), bt.get_frame_line(i), bt.get_frame_function(i)])
-		_lock.lock()
-		errors.append({"time_ms": Time.get_ticks_msec(), "type": ["error", "warning", "script", "shader"][clampi(error_type, 0, 3)],
-			"text": rationale if rationale != "" else code, "code": code, "function": function, "file": file, "line": line,
-			"stack": stack})
-		if errors.size() > MAX_ERRORS:
-			errors.pop_front()
-		_lock.unlock()
-
-	func copy() -> Array:
-		_lock.lock()
-		var out := [lines.duplicate(), errors.duplicate(true)]
-		_lock.unlock()
-		return out
-
-
 ## Started from the loader's _init, so the log is caught before the game's own scripts run.
 func start_logging() -> void:
-	_log = BugLogger.new()
-	OS.add_logger(_log)
+	if not ClassDB.class_exists("Logger"):
+		print("[revamp] Godot %s has no Logger API (4.5 and later): bug reports go without the log" %
+			Engine.get_version_info().string)
+		return
+	_log = load(get_script().resource_path.get_base_dir().path_join("bug_logger.gd")).new()
+	OS.call("add_logger", _log)
 
 
 func _exit_tree() -> void:
 	if _log:
-		OS.remove_logger(_log)
+		OS.call("remove_logger", _log)
 
 
 func _ready() -> void:
@@ -174,7 +139,7 @@ func bug_report(note: String = "") -> String:
 	DirAccess.make_dir_recursive_absolute(dir)
 	var stamp := Time.get_datetime_string_from_system(false, true).replace(":", "").replace(" ", "-").replace("-", "")
 	var path := dir.path_join("RevaMP-bug-%s-%03d.zip" % [stamp, Time.get_ticks_msec() % 1000])
-	var copied := _log.copy() if _log else [[], []]
+	var copied: Array = _log.copy() if _log else [[], []]
 	var files := {
 		"REPORT.md": _report_md(note.left(NOTE_CHARS)),
 		"mods.json": {"revamp": loader.VERSION, "mods": loader.mod_info, "rebuilt": loader.report["rebuilt"],
@@ -241,7 +206,7 @@ func _report_md(note: String) -> String:
 		"| System | %s |" % OS.get_name(),
 		"| Role | %s |" % role,
 		"| Scene | %s |" % (get_tree().current_scene.scene_file_path if get_tree().current_scene else "none"),
-		"| Camera | %s |" % (str(camera.global_position.snappedf(0.01)) if camera else "none"),
+		"| Camera | %s |" % (str(camera.global_position.snapped(Vector3.ONE * 0.01)) if camera else "none"),
 		"| Running for | %d s |" % (Time.get_ticks_msec() / 1000),
 		"| Mods | %s |" % ", ".join(loader.mod_info.map(func(m: Dictionary) -> String: return "%s %s" % [m["name"], m["version"]])),
 		"| Recorded | %d input rows over the last %d physics frames |" % [_rows.size(), _frame - (_rows[0][0] if not _rows.is_empty() else _frame)],
