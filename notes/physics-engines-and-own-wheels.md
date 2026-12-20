@@ -6,7 +6,7 @@ test bench. Two questions:
 1. **Godot has two 3D physics engines** (Godot Physics and Jolt). Do our checks and RevaMP's Godot loader work on
    both?
 2. **What if the game doesn't use Godot's car at all?** The Unity game's cars run on Unity's `WheelCollider`
-   (RevaMP's Unity fixes patch them). Volkan expects the developer to port the car handling, so the cars feel
+   (RevaMP's Unity fixes patch them). The maintainer expects the developer to port the car handling, so the cars feel
    familiar to players. That means wheel code of the game's own, not Godot's `VehicleBody3D`. Does that change
    anything for us?
 

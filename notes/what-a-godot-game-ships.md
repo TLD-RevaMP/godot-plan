@@ -77,7 +77,7 @@ The loader now deletes it when the game ends (a crash leaves it until the next s
 
 **For RevaMP this is a decision for later, not a technical problem**: if The Long Drive's Godot version ships
 encrypted, the developer has said they don't want its code read. Hooking it would still work; whether we should
-is for Volkan and, ideally, the developer.
+is for the maintainer and, ideally, the developer.
 
 ### Every export variant, with RevaMP's loader
 

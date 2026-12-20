@@ -1,6 +1,6 @@
 # 4. Options
 
-What we could do, for multiplayer and for mods, and what each costs. Volkan's decisions of 2026-12-13 are marked
+What we could do, for multiplayer and for mods, and what each costs. The maintainer's decisions of 2026-12-13 are marked
 **Decided**; the full list is in [07-decisions.md](07-decisions.md).
 
 ## RevaMP on Godot
@@ -128,7 +128,7 @@ have seen the game.
 - **MountAnything, CarEditor, BusGut, Maintenance**: YujiroX2 wrote all four and decides about them.
 - **RoadEnd**: the developer plans an optional single long road; RoadEnd may still add its ending.
 - **Not ported:** TerrainChoice and a terrain mod still in development (both built on the Unity game's terrain; the
-  developer's own Godot terrain tests already have biomes), and RayTrace (not maintained). Volkan expects about two
+  developer's own Godot terrain tests already have biomes), and RayTrace (not maintained). The maintainer expects about two
   more that won't fit; they are named once we see the game.
 
 ## Workshop mods

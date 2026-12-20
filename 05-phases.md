@@ -35,7 +35,7 @@ This may be a beta branch, a playtest or the release itself.
    [01-what-we-know.md](01-what-we-know.md) with the build number.
 2. **Load one line of our code.** The smallest mod that starts and writes to a log, by the route that fits (see
    [04-options.md](04-options.md#how-our-code-gets-into-the-game)). If Phase 0 went well, this takes hours, not weeks.
-3. **Decide the loader route and the API language** with Volkan, now that we know the game's language.
+3. **Decide the loader route and the API language** with the maintainer, now that we know the game's language.
 4. **Test bench.** Point the bench's launch guard and admission at the new game, in its own test copies, as now.
 
 ## Phase 2: the core

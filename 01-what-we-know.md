@@ -42,7 +42,7 @@ Letters in brackets point to the [sources](#sources) at the end.
 - **Fact** [G, 2026-12-09]: the game's official YouTube channel posted a screenshot (desert, van, bicycle, brick
   house) without a caption. It does not say which engine.
 - **Fact** [M, 2026-12-18]: the official YouTube channel posted a picture with "DECEMBER 25" written in clouds
-  over a desert, a railway, a bicycle and a man in a red shirt, without a caption. Volkan says the date is on the
+  over a desert, a railway, a bicycle and a man in a red shirt, without a caption. The maintainer says the date is on the
   game's Discord too (we haven't read it there). The post doesn't say what comes out that day or name the engine.
   No Steam news post or Steam branch has it yet (read 2026-12-19) [I, J].
 - **Outdated** [D, 2026-06-09]: forum users guessed at least a year and a half from then.
@@ -90,16 +90,16 @@ Letters in brackets point to the [sources](#sources) at the end.
 - **Fact** [A, 2026-04-27]: faster to work in for them, free with no account, lightweight, calmer physics, a better
   input system, and less work for multiplayer and VR. It gave them back the drive to work on the game.
 
-### Our own reading (Volkan, 2026-12-13)
+### Our own reading (the maintainer, 2026-12-13)
 
 These are our impressions, not the developer's words:
 
 - The screenshots on the game's official YouTube channel look like the Godot version, and look nearly finished.
 - A release at least three months away seems likely.
-- Volkan has seen a test with multiplayer in it, running much more smoothly than the Unity multiplayer. We have not
+- The maintainer has seen a test with multiplayer in it, running much more smoothly than the Unity multiplayer. We have not
   found it again among the 15 latest videos on the developer's personal channel; the link will be added here.
 - Saves from the Unity version will very likely not carry over.
-- Volkan expects the developer to port the car handling from the Unity game, so that players don't find the cars
+- The maintainer expects the developer to port the car handling from the Unity game, so that players don't find the cars
   unfamiliar (2026-12-14). Next to that, the developer's own words list "calmer physics" among the reasons for
   Godot [A]. Our practice game checks both ways a Godot car can be built
   ([notes/physics-engines-and-own-wheels.md](notes/physics-engines-and-own-wheels.md)).

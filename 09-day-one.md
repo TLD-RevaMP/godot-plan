@@ -1,6 +1,6 @@
 # 9. Day one: December 25
 
-Written 2026-12-19. The game's official YouTube channel posted "DECEMBER 25" on 2026-12-18, and Volkan says the date
+Written 2026-12-19. The game's official YouTube channel posted "DECEMBER 25" on 2026-12-18, and the maintainer says the date
 is on the game's Discord too ([01-what-we-know.md](01-what-we-know.md), source M). The post doesn't say what comes
 out that day. It may be the Godot version, a test build, or something else. Nothing below depends on which:
 it is what we do with the first Godot build we can run. That is [Phase 1](05-phases.md#phase-1-the-first-godot-build-we-can-run),
@@ -16,7 +16,7 @@ Same as today with the Unity game:
 - **Anything recovered stays on our machines,** in a folder outside every git checkout (`~/tld-godot-reading/`,
   see below), and is deleted when we no longer need it. RevaMP's loader keeps rebuilding scripts on the player's own
   machine from the player's own copy, as it does on the practice games.
-- **If the game is encrypted, we stop and ask Volkan** before reading or hooking it. The developer would have chosen
+- **If the game is encrypted, we stop and ask the maintainer** before reading or hooking it. The developer would have chosen
   to keep the code closed; whether we go further is a permission question, not a technical one
   ([notes/what-a-godot-game-ships.md](notes/what-a-godot-game-ships.md)).
 - **No releases on day one** and no public claims about the game. What we learn goes into this repository as facts
@@ -31,7 +31,7 @@ Same as today with the Unity game:
 2. **Keep a copy of the Unity game.** A Steam update replaces the game folder. Our test copies under the
    test tools are separate folders and stay as they are. A player-facing guide for keeping the beta is Phase 0
    item 6; it isn't written yet (`docs/` on dev has `OLD2023-FROM-STEAM.md` only, checked 2026-12-19). Whether to
-   write it before the 25th is Volkan's call.
+   write it before the 25th is the maintainer's call.
 3. **The catalog's "which game" field** (Phase 0 item 3) isn't in `packaging/mods.json` yet (checked 2026-12-19).
    It isn't needed on day one: there are no Godot mods yet. It is needed before the first one goes into the catalog.
 4. **Bench room.** The bench disk had 7 GB free; with our old practice exports gone it had about 12 GB on 12-19. A game of
@@ -45,7 +45,7 @@ Each step writes what it finds into [01-what-we-know.md](01-what-we-know.md) wit
 | --- | --- | --- | --- |
 | hour 0 | **What came out.** Steam news, the branches and their build ids, which depots (is there a Linux build?) | `api.steamcmd.net/v1/info/1017180`, the Steam news API (sources I and J in 01) | 10 min |
 | hour 0 | **First look.** Engine version, GDScript or C#, scripts as text or tokens, encrypted or not, autoloads, physics engine, where saves go, plugins (GodotSteam, Godot Mod Loader, Steam multiplayer, OpenXR), native libraries | `python3 practice/tools/godotgame.py <game folder>` | 1 min |
-| hour 0 | **Decide the route** (below). Encrypted: stop and ask Volkan | | |
+| hour 0 | **Decide the route** (below). Encrypted: stop and ask the maintainer | | |
 | hour 1 | **The matching editor.** Download the Godot version the first look names (.NET build for C#), for opening the recovered project and building mods against it | godotengine.org / GitHub releases | 15 min |
 | hour 1 | **Read the game.** Recover it into `~/tld-godot-reading/<build id>/`, private | GDRE Tools `--recover` (GDScript and C#: its C# decompiler is built in) | minutes |
 | hour 2 | **One line of our code in the game** (Phase 1 step 2): an autoload through `override.cfg` that writes to the log | as in L2 (`mods/tinymod`) | 30 min |
@@ -58,10 +58,10 @@ Each step writes what it finds into [01-what-we-know.md](01-what-we-know.md) wit
 | First look says | Route | Proven on |
 | --- | --- | --- |
 | GDScript, tokens or text, `override.cfg` allowed | RevaMP's loader through an `override.cfg` autoload; hooks by rebuilding the player's scripts | L2, L2b, every export variant |
-| GDScript, `disable_project_settings_override` set | `override.cfg` is ignored. Other doors: a launch option `--main-pack` with a pack of ours that loads the game's; a patched pack (below). Ask Volkan which is acceptable | `--pck-patch` rehearsal (below) |
+| GDScript, `disable_project_settings_override` set | `override.cfg` is ignored. Other doors: a launch option `--main-pack` with a pack of ours that loads the game's; a patched pack (below). Ask the maintainer which is acceptable | `--pck-patch` rehearsal (below) |
 | C# | Our shim (`LD_PRELOAD` on Linux, a proxy `avrt.dll` on Windows and Proton), then Harmony | L3, L3b |
 | C# and GDScript both | Both: the shim for C#, the loader for GDScript | |
-| Encrypted (pack or names) | Stop. Our loader would work (it reads through the engine), but that's a permission question for Volkan | encrypted exports in [what-a-godot-game-ships](notes/what-a-godot-game-ships.md) |
+| Encrypted (pack or names) | Stop. Our loader would work (it reads through the engine), but that's a permission question for the maintainer | encrypted exports in [what-a-godot-game-ships](notes/what-a-godot-game-ships.md) |
 | Godot Mod Loader built in | Work with it, not around it: RevaMP as a Mod Loader mod, if its hooks are on | [03-godot-modding.md](03-godot-modding.md#godot-mod-loader) |
 | A custom engine build (no "official" in the version string) | Possible changes to the engine; check `override.cfg` still works (a template can be built with `disable_overrides`) | |
 
@@ -109,6 +109,6 @@ Run it again on the bench:
 
 - A Windows build of the real game under Proton (the pack format is the same; GDRE reads both).
 - GDRE Tools on an encrypted pack: it needs the key, which only the executable has. We won't go there without
-  Volkan's yes (above).
+  the maintainer's yes (above).
 - A game built with a custom engine (GDRE's bytecode detection might need `--force-bytecode-version`).
 - How long GDRE takes on a pack the size of The Long Drive's; our packs are small.

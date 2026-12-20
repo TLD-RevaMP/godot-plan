@@ -12,7 +12,7 @@ marked as guesses. Nothing here speaks for the developer.
 - **December 25.** On 2026-12-18 the game's official YouTube channel posted a picture with "DECEMBER 25" and no
   words around it; it doesn't say what comes out or name the engine. There is no Steam news post or branch yet.
   What we do that day is [Day one](09-day-one.md). Everything else we know is in [what we know](01-what-we-know.md).
-- **We plan a Godot RevaMP.** Volkan settled the main questions on 2026-12-13: see [the decisions](07-decisions.md).
+- **We plan a Godot RevaMP.** The maintainer settled the main questions on 2026-12-13: see [the decisions](07-decisions.md).
 - **The current focus is learning Godot:** making games in it and modding them, on a practice game of our own, so we
   are ready on day one. See [08-learning-godot.md](08-learning-godot.md). Milestones L1 to L6 are done: the
   [practice game](practice/) has a car, a road, items, saving and two-player multiplayer; a mod gets into its
@@ -34,7 +34,7 @@ marked as guesses. Nothing here speaks for the developer.
 4. [Options](04-options.md): for multiplayer, the mod API, the catalog and our mods.
 5. [Phases](05-phases.md): what we do now, and what waits for a build.
 6. [Risks](06-risks.md).
-7. [Decisions](07-decisions.md): what Volkan decided, and what is still open.
+7. [Decisions](07-decisions.md): what the maintainer decided, and what is still open.
 8. [Learning Godot](08-learning-godot.md): the current focus. Notes go in [notes/](notes/).
 9. [Day one](09-day-one.md): the plan for December 25, the tools, and the line we don't cross.
 

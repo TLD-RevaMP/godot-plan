@@ -1,6 +1,6 @@
 # 7. Decisions
 
-Volkan decided these on 2026-12-13. The few questions still open are at the end.
+The maintainer decided these on 2026-12-13. The few questions still open are at the end.
 
 ## Decided
 
@@ -19,7 +19,7 @@ Volkan decided these on 2026-12-13. The few questions still open are at the end.
 
 6. **We plan on our own.** We don't expect official mod support, a mod loader or hooks from the developer, and
    nothing in this plan waits for them. RevaMP brings its own loader (see
-   [04-options.md](04-options.md#how-our-code-gets-into-the-game)). Volkan may still write to the developer, with no
+   [04-options.md](04-options.md#how-our-code-gets-into-the-game)). The maintainer may still write to the developer, with no
    expectations.
 
 7. **Multiplayer: we build on the game's own.** The Godot version was rewritten with multiplayer in mind, so we
@@ -47,7 +47,7 @@ Volkan decided these on 2026-12-13. The few questions still open are at the end.
 
 ## Still open
 
-- **Two more mods that may not port.** Volkan expects two more besides TerrainChoice and the terrain mod; to be named
+- **Two more mods that may not port.** The maintainer expects two more besides TerrainChoice and the terrain mod; to be named
   once we see the game.
 - **When the Unity repository is renamed.** Suggestion: only after a Unity release that reads its catalog from a
   stable address (see [06-risks.md](06-risks.md)), and not before the Godot version is out.

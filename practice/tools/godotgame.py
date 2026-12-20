@@ -98,6 +98,16 @@ def find_game(path):
     else:
         folder = path
         files = [os.path.join(folder, f) for f in sorted(os.listdir(folder))]
+        if not any(f.endswith((".pck", ".exe", ".x86_64")) for f in files):
+            # A release archive often unpacks into a folder of its own (Thrive_2.0.0.0_linux_x11/): look two levels down.
+            for root, dirs, fs in os.walk(folder):
+                dirs[:] = sorted(d for d in dirs if not d.startswith(("data_", ".")))
+                if root[len(folder):].count(os.sep) >= 2:
+                    dirs[:] = []
+                if any(f.endswith(".pck") for f in fs):
+                    folder = root
+                    files = [os.path.join(root, f) for f in sorted(fs)]
+                    break
     exes = [f for f in files if os.path.isfile(f) and (f.endswith((".exe", ".x86_64", ".arm64", ".x86_32"))
                                                        or (os.access(f, os.X_OK) and not f.endswith((".sh", ".so"))))]
     packs = [f for f in files if f.endswith(".pck")]
@@ -189,14 +199,28 @@ def look(path):
                               | {p.split("/")[1] for p in paths if p.startswith("addons/") and p.count("/") > 1})
     native = [f for f in os.listdir(folder) if f.endswith((".so", ".dll", ".dylib"))]
     report["native_libraries_next_to_game"] = sorted(native)
-    hay = " ".join(paths + native + report.get("gdextensions", []) + list(report.get("autoloads", {}).values())).lower()
-    report["recognised"] = sorted({v for k, v in KNOWN.items() if k in hay})
+    # Only code and libraries count: a game's Discord button picture or its assets/videos/ folder ("eos") is no plugin.
+    code = [p for p in paths if p.endswith((".gd", ".gdc", ".cs", ".gdextension", ".so", ".dll", ".dylib"))]
+    hay = " ".join(code + native + report.get("gdextensions", []) + report["addons"]
+                   + list(report.get("autoloads", {}).values())).lower()
+    report["recognised"] = sorted({v for k, v in KNOWN.items() if re.search(r"(?<![a-z])" + re.escape(k), hay)})
     cache = next((e for e in files if e["path"].endswith("global_script_class_cache.cfg")), None)
     if cache and not cache["encrypted"]:
         report["named_classes"] = len(re.findall(rb'"class": &"', file_bytes(pack_path, cache)))
     report["top_folders"] = sorted({p.replace("res://", "").split("/")[0] for p in paths})[:40]
     v = info["made_by_godot"]
     report["matching_editor"] = f"Godot {v.rsplit('.', 1)[0] if v.endswith('.0') else v}" + (" .NET" if "C#" in lang else "")
+    builds = {b for vs in report.get("engine_version_strings", {}).values() for b in vs}
+    custom = sorted(b for b in builds if not b.split(".")[-1] in ("official", "mono"))
+    if custom:
+        report["notes"].append(f"custom engine build ({', '.join(custom)}): the engine may be changed; check that "
+                               "override.cfg still works, and GDRE may need --force-bytecode-version")
+    if not exes:
+        report["notes"].append("no executable found next to the pack: the engine version string can't be read")
+    if gd and not gdc:
+        report["notes"].append("scripts ship as text (no tokens): readable without GDRE; the loader reads them as text")
+    if folder != (path if os.path.isdir(path) else os.path.dirname(path) or "."):
+        report["notes"].append(f"the game is in a folder below the one given: {os.path.relpath(folder, path)}")
     return report
 
 
