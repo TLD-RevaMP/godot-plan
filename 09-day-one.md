@@ -31,7 +31,7 @@ Same as today with the Unity game:
 2. **Keep a copy of the Unity game: done.** The player guide is `docs/KEEP-UNITY.md` in the RevaMP repository
    (2026-12-19). On our machines the Unity builds (beta 16539689, the 2023 default branch) are frozen, and the copy
    tools and test tools take their game files from there (`TLD_GAME_SOURCE`), so a Steam update doesn't reach them.
-   the maintainer says the Godot version comes on a separate Steam branch (second-hand, [01](01-what-we-know.md)): then the
+   The maintainer says the Godot version comes on a separate Steam branch (second-hand, [01](01-what-we-know.md)): then the
    Unity branches stay, and the guide is a fallback.
 3. **The catalog's "which game" field:** decided for later, when the first Godot mod exists.
 4. **Bench room.** About 14 GB free on 2026-12-25 morning. A game of The Long Drive's size, plus a recovered copy,

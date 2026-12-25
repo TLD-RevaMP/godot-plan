@@ -61,7 +61,14 @@ loader for GDScript games (v6 for Godot 3, v7 for Godot 4). Games that ship it i
   developer loads mods.
 - [fact] Harmony's tracker has reports of patches failing in exported Godot games (issue #572, 2024, with a
   follow-up in November 2025). There were workarounds, but this needs testing early.
-- [fact] BepInEx does not support Godot.
+- [fact] BepInEx does not support Godot. We found no port of it (2026-12-25).
+- [our view] **Porting BepInEx is an option for a C# game** (suggested by a friend of the project, 2026-12-25). We
+  have only read its code, not tried it. BepInEx 6 (LGPL-2.1) already keeps its core and preloader core apart from the
+  engine; the Unity part is a runtime of its own, and there is a small one for plain .NET programs. That one starts
+  through a .NET startup hook, which doesn't run inside Godot, so our shim (below) would have to start it.
+- [our view] For a **GDScript game** a port doesn't help: BepInEx and Harmony patch .NET code only. There we keep our
+  own loader and borrow what modders know from BepInEx: a plugin folder, one settings file per mod, clear logs and
+  declared dependencies.
 - [our view] We found no ready-made injector that loads C# mods into a Godot C# game that doesn't load mods
   itself. **We built one (L3):** a native shim in front of Godot's lookup of the .NET host, for Linux builds; see
   [notes/modding-a-godot-csharp-game.md](notes/modding-a-godot-csharp-game.md).

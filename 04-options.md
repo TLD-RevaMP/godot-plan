@@ -74,6 +74,9 @@ So RevaMP brings its own way in, for either language:
 - **C# game:** our own injector that starts .NET code, then Harmony. **Proven (2026-12-13)** on a Linux build (L3) and on a
   Windows build under Proton, with the shim as a proxy `avrt.dll` that players just copy into the game folder (L3b). See
   [notes/modding-a-godot-csharp-game.md](notes/modding-a-godot-csharp-game.md).
+- **Open: a BepInEx port on top of our injector,** if the game is C#. Modders already know BepInEx. For GDScript it
+  can't patch the game, so there our loader only follows its style. To be decided once we have seen the game; see
+  [03-godot-modding.md](03-godot-modding.md#harmony-style-patching-for-godot-c).
 - **If the game ever gets official mod support or ships a loader,** we work with it instead of around it.
 
 ## The mod API
