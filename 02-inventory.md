@@ -3,7 +3,8 @@
 This lists everything TLD RevaMP and our mods are made of, and sorts it by how tied it is to Unity, BepInEx and
 Harmony. The numbers come from the public `dev` branch of
 [TLD-RevaMP](https://github.com/TLD-RevaMP/TLD-RevaMP) and the `main` branch of
-[TLD-Mods](https://github.com/TLD-RevaMP/TLD-Mods) on 2026-12-13.
+[TLD-Mods](https://github.com/TLD-RevaMP/TLD-Mods) on 2026-12-13. The features were brought up to RevaMP 0.70.5
+(protocol 67, mod API 11) on 2026-12-25; the file counts are still those of 12-13.
 
 ## The short version
 
@@ -38,7 +39,7 @@ the new game.
 
 | What | Tied to | Carries over | Rewrite |
 | --- | --- | --- | --- |
-| `TLDRevamp.Multiplayer.dll` (about 940 lines, API 8) | Unity types (`GameObject`, `Vector3`, `Color`) in its signatures | The shape: register a mod and its object types, records, edits asked of the owner, ownership hooks, events, a shared clock, session-wide settings, replay channels. The limits (8 KB records, 1 KB edits, 60 messages a second) | The types (Godot's `Node3D`, `Vector3`, `Color`) and, if the game is GDScript, the language |
+| `TLDRevamp.Multiplayer.dll` (API 11 in 0.70.5; about 940 lines at API 8) | Unity types (`GameObject`, `Vector3`, `Color`) in its signatures | The shape: register a mod and its object types, records, edits asked of the owner, ownership hooks, events, a shared clock, session-wide settings, replay channels. The limits (8 KB records, 1 KB edits, 60 messages a second) | The types (Godot's `Node3D`, `Vector3`, `Color`) and, if the game is GDScript, the language |
 | Mods-must-match at join, missing-mod list | Engine-free rules | Most of it | The screen |
 | TLD Loader mod converter and scanner (`docs/MODDING-MULTIPLAYER.md` section 7) | The Unity TLD Loader | Nothing useful | Not needed: Unity loader mods won't run on Godot |
 
@@ -69,6 +70,9 @@ the new game.
 | Replay, cinematic camera | File format ideas, camera maths | Recording and playback hooks |
 | Telemetry and the performance overlay | Privacy rules, the counters we found useful | Reading them from Godot |
 | Chat, voice, teleport (`/tpa`), hardcore mode, admin | The rules and settings | Hooks, UI, audio capture |
+| Server browser and join codes (0.70) | The listing and code rules, what a host advertises | Built on the game's own lobby or matchmaking, if it has one; otherwise on Steam lobbies through the game's Steam layer |
+| Mod download from the host at join (0.70: Official mods from our catalog, Third Party ones asked first) | The trust rules, the missing-mod list, the download and checks | The folders and the load step; it needs our loader to load mods after the join check |
+| The update question (0.70: RevaMP asks the player before updating itself) | All of it: release check, the question, download and checks are engine-free | Where the question is shown, and swapping files the Godot loader holds open |
 | Installer, zip layout, Linux launch option (`winhttp` override) | The release flow (zip plus SHA256SUMS) | The install step, which depends on how Godot mods load |
 | Websites ([websites](https://github.com/TLD-RevaMP/websites)) | All of it | Pages for the Godot work when there is something to show |
 | Docs | As design history and rules | Player docs for the new game |

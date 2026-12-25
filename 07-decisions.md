@@ -27,9 +27,11 @@ The maintainer decided these on 2026-12-13. The few questions still open are at 
    admin tools, bug reports). Our own multiplayer (option M2 in [04-options.md](04-options.md)) is no longer
    planned.
 
-8. **The Godot work keeps the name "TLD RevaMP".** The Unity repository gets the new name (for example
-   `TLD-RevaMP-Unity`). Before that rename, see the catalog trap in [06-risks.md](06-risks.md): installed Unity
-   builds read their catalog from the current repository's name.
+8. **Reopened (2026-12-25): one repository or two.** First decided (2026-12-13): the Godot work keeps the name
+   "TLD RevaMP" and the Unity repository is renamed (for example `TLD-RevaMP-Unity`), after the catalog trap in
+   [06-risks.md](06-risks.md) is dealt with (installed Unity builds read their catalog from the current repository's
+   name). The maintainer now leans to **one repository, TLD-RevaMP, with a Unity branch and a Godot branch**, and no rename.
+   That also removes the catalog trap. Not settled yet.
 
 9. **We port all our mods that make sense on Godot.** Not ported: TerrainChoice and a terrain mod still in
    development, because they are built on the Unity game's own terrain. RayTrace isn't maintained and isn't ported.

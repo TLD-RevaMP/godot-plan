@@ -28,14 +28,28 @@ Same as today with the Unity game:
 1. **Tools ready**: done (below). GDRE Tools 2.7.4 (stable) and 2.8.0-beta.2 sit on the test bench,
    checksums checked. `practice/tools/godotgame.py` (first look) and `practice/tools/recovercheck.py` (the rehearsal)
    are in this repository.
-2. **Keep a copy of the Unity game.** A Steam update replaces the game folder. Our test copies under the
-   test tools are separate folders and stay as they are. A player-facing guide for keeping the beta is Phase 0
-   item 6; it isn't written yet (`docs/` on dev has `OLD2023-FROM-STEAM.md` only, checked 2026-12-19). Whether to
-   write it before the 25th is the maintainer's call.
-3. **The catalog's "which game" field** (Phase 0 item 3) isn't in `packaging/mods.json` yet (checked 2026-12-19).
-   It isn't needed on day one: there are no Godot mods yet. It is needed before the first one goes into the catalog.
-4. **Bench room.** The bench disk had 7 GB free; with our old practice exports gone it had about 12 GB on 12-19. A game of
-   The Long Drive's size, plus a recovered copy, needs a few GB. Check `df -h ~` before copying it there.
+2. **Keep a copy of the Unity game: done.** The player guide is `docs/KEEP-UNITY.md` in the RevaMP repository
+   (2026-12-19). On our machines the Unity builds (beta 16539689, the 2023 default branch) are frozen, and the copy
+   tools and test tools take their game files from there (`TLD_GAME_SOURCE`), so a Steam update doesn't reach them.
+   the maintainer says the Godot version comes on a separate Steam branch (second-hand, [01](01-what-we-know.md)): then the
+   Unity branches stay, and the guide is a fallback.
+3. **The catalog's "which game" field:** decided for later, when the first Godot mod exists.
+4. **Bench room.** About 14 GB free on 2026-12-25 morning. A game of The Long Drive's size, plus a recovered copy,
+   needs a few GB. Check `df -h ~` before copying it there.
+5. **Dry run, 2026-12-25 morning: passes.** On the bench, fresh exports of the practice game for Linux and Windows,
+   with Godot 4.8 and its templates:
+   - the first look names 4.8.0, tokens format 101 and the `[autoload_prepend]` route;
+   - GDRE 2.7.4 `--scripts-only` recovers all 10 scripts from either pack;
+   - the loader with the probe mod hooks `car.gd::_physics_process`, on Linux and under Proton (GE-Proton 11-3), and
+     the game's own checks pass.
+6. **RevaMP's Unity files left in a Godot game folder are harmless.** Steam leaves files it didn't install when a
+   player switches branch: `winhttp.dll`, `doorstop_config.ini`, `.doorstop_version` and `BepInEx/` (as RevaMP
+   0.70.5's zip puts them). We put exactly those next to the Windows practice export and ran it under Proton:
+   - plain, 39 s; with `WINEDLLOVERRIDES="winhttp=n,b"`, 38 s; without it, 38 s;
+   - the game's checks passed all three times, and nothing was written into the game folder or `BepInEx/`;
+   - Wine's DLL trace shows why: the Godot executable never loads `winhttp.dll`, so Doorstop never starts.
+   - Not checked: a real Windows machine, and The Long Drive's own Godot executable. A game that loads `winhttp`
+     itself (for example for web requests) would load Doorstop's copy; Doorstop would then find no Unity runtime.
 
 ## Day one, in order
 

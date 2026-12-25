@@ -15,13 +15,14 @@ Godot (see [the end of this page](#after-the-godot-release)).
    and when Steam or the game's YouTube channel shows something new.
 3. **The catalog's game field.** Add a field to `packaging/mods.json` saying which game a mod is for, defaulting to
    the Unity beta, and ship a Unity release whose browser understands it.
-4. **A stable catalog address.** Installed Unity builds read their catalog from the `TLD-RevaMP/TLD-RevaMP`
+4. **A stable catalog address** (only if the repository is renamed; decision 8 is reopened, see
+   [07-decisions.md](07-decisions.md)). Installed Unity builds read their catalog from the `TLD-RevaMP/TLD-RevaMP`
    repository's `dev` branch. Before that repository is renamed (decision 8), a Unity release must read the catalog
    from an address that won't move. See [06-risks.md](06-risks.md).
 5. **The mod API, next version, written down.** What it does in engine-neutral terms (registering, records, edits,
    ownership, events, clock, settings, limits), on top of a game that has its own multiplayer. No code until L4 in
    [08-learning-godot.md](08-learning-godot.md) shows how a mod joins Godot's multiplayer.
-6. **Keep the Unity beta playable.** A short player guide for keeping the current beta after Steam switches the game
+6. **Keep the Unity beta playable: done (2026-12-19),** `docs/KEEP-UNITY.md` in the RevaMP repository. A short player guide for keeping the current beta after Steam switches the game
    over: back up the game folder, and fetch the beta build again with the player's own Steam account (the same way
    `docs/OLD2023-FROM-STEAM.md` fetches the 2023 build). We never host game files.
 7. **Tell people.** The plan is public; point the RevaMP README and the community at it.

@@ -45,6 +45,9 @@ Letters in brackets point to the [sources](#sources) at the end.
   over a desert, a railway, a bicycle and a man in a red shirt, without a caption. The maintainer says the date is on the
   game's Discord too (we haven't read it there). The post doesn't say what comes out that day or name the engine.
   No Steam news post or Steam branch has it yet (read 2026-12-19) [I, J].
+- **Second-hand** [N, 2026-12-24]: the maintainer says the developer said the Godot version comes on a **separate Steam
+  branch**, not the main one. We haven't seen the developer's words. As of 2026-12-25 morning Steam's branch data shows no
+  new branch: the beta is still build 16539689 and the default branch still the 2023 build [J].
 - **Outdated** [D, 2026-06-09]: forum users guessed at least a year and a half from then.
 
 ### The Unity version
@@ -54,7 +57,10 @@ Letters in brackets point to the [sources](#sources) at the end.
 - **Fact** [A, 2026-04-25]: the developer never copied the beta's fixes to the default branch because it "will be replaced
   anyway", and said the beta work will now be thrown away too. We read this as: the Godot version replaces both.
 - **Fact** [I, 2025-07-03]: the last Steam news post, titled "Game Abandoned?", answers "No."
-- **Not found**: anything about keeping a Unity branch after the Godot version comes out.
+- **Not found**: anything about keeping a Unity branch after the Godot version comes out. If the Godot version comes on a
+  branch of its own [N], the Unity builds stay where they are (our reading, not the developer's words).
+- **Ours** (2026-12-19): RevaMP's player guide for keeping the Unity game, `docs/KEEP-UNITY.md` in the RevaMP
+  repository.
 
 ### Saves
 
@@ -133,5 +139,6 @@ itch.io or the game's Discord. The fandom wiki has nothing on Godot [L]; it stil
 - [I] Steam news for the game (posts 2024-09-26, 2024-11-10, 2024-11-26, 2025-07-03): <https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=1017180&count=200&maxlength=0&format=json>
 - [J] Steam branch data, read 2026-12-13: <https://api.steamcmd.net/v1/info/1017180>
 - [K] Godot blog, IK returns in Godot 4.6: <https://godotengine.org/article/inverse-kinematics-returns-to-godot-4-6/>
+- [N] the maintainer, 2026-12-24, relaying what the developer said (where and in which words not recorded here)
 - [M] Official The Long Drive YouTube post, 2026-12-18 ("DECEMBER 25"): <https://www.youtube.com/post/UgkxcZ3qTEgCSPi_JogPGhgHVDhvOpmDdO0_>
 - [L] The Long Drive fandom wiki, pages "The Long Drive" and "Updates", read 2026-12-13 through its API
